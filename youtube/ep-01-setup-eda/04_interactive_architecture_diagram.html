@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>telco-churn-mlops — Interactive Architecture Diagram</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Dark Studio Mode (Default for OBS/YouTube) */
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-solid: #0f172a;
+      --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --node-bg: #111c33;
+      --node-border: rgba(148, 163, 184, 0.32);
+      --pill-bg: #0b1120;
+      --tool-bg: rgba(15, 23, 42, 0.9);
+      --tool-border: rgba(148, 163, 184, 0.28);
+      --edge-cross: #94a3b8;
+
+      --z1: #6366f1; --z1-bg: rgba(99, 102, 241, 0.10); --z1-border: rgba(99, 102, 241, 0.55);
+      --z2: #06b6d4; --z2-bg: rgba(6, 182, 212, 0.10); --z2-border: rgba(6, 182, 212, 0.55);
+      --z3: #8b5cf6; --z3-bg: rgba(139, 92, 246, 0.10); --z3-border: rgba(139, 92, 246, 0.55);
+      --z4: #10b981; --z4-bg: rgba(16, 185, 129, 0.10); --z4-border: rgba(16, 185, 129, 0.55);
+      --z5: #f59e0b; --z5-bg: rgba(245, 158, 11, 0.10); --z5-border: rgba(245, 158, 11, 0.55);
+      --z6: #ef4444; --z6-bg: rgba(239, 68, 68, 0.10); --z6-border: rgba(239, 68, 68, 0.55);
+    }
+
+    /* Light Keynote Mode */
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-elev: rgba(241, 245, 249, 0.96);
+      --border: rgba(15, 23, 42, 0.14);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --node-bg: #ffffff;
+      --node-border: rgba(15, 23, 42, 0.18);
+      --pill-bg: #f8fafc;
+      --tool-bg: rgba(255, 255, 255, 0.96);
+      --tool-border: rgba(15, 23, 42, 0.18);
+      --edge-cross: #475569;
+
+      --z1: #4f46e5; --z1-bg: #eef2ff; --z1-border: #6366f1;
+      --z2: #0891b2; --z2-bg: #ecfeff; --z2-border: #06b6d4;
+      --z3: #7c3aed; --z3-bg: #f5f3ff; --z3-border: #8b5cf6;
+      --z4: #059669; --z4-bg: #ecfdf5; --z4-border: #10b981;
+      --z5: #d97706; --z5-bg: #fffbeb; --z5-border: #f59e0b;
+      --z6: #dc2626; --z6-bg: #fef2f2; --z6-border: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+      color: var(--text);
+      transition: background-color 320ms var(--ease), color 320ms var(--ease);
+      user-select: none;
+    }
+
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; position: relative; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 30;
+      transition: transform 280ms var(--ease), opacity 280ms var(--ease), background-color 320ms var(--ease);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%; background: var(--z4);
+      box-shadow: 0 0 12px var(--z4); flex-shrink: 0; animation: pulseDot 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.72; } }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      background: var(--surface-elev); border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+    }
+
+    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-family: var(--font-sans); font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: all 160ms var(--ease); white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--z2); transform: translateY(-1px); }
+    .btn.active { background: var(--z1); border-color: var(--z1); color: #ffffff; }
+    .btn kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 4px; border-radius: 4px;
+      background: rgba(148, 163, 184, 0.22); opacity: 0.9;
+    }
+
+    .stage {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 6px 14px; position: relative; overflow: hidden;
+    }
+    svg#arch { width: 100%; height: 100%; max-width: 1920px; max-height: 100%; display: block; }
+
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; pointer-events: none; position: absolute; top: 0; left: 0; right: 0; }
+    body.hud-hidden .bottom-bar { transform: translateY(110%); opacity: 0; pointer-events: none; position: absolute; bottom: 0; left: 0; right: 0; }
+    body.hud-hidden .stage { padding: 12px; }
+
+    .obs-badge {
+      position: fixed; top: 14px; right: 16px; padding: 5px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text);
+      opacity: 0; pointer-events: none; transition: opacity 250ms var(--ease); z-index: 25; backdrop-filter: blur(8px);
+    }
+    body.hud-hidden .obs-badge { opacity: 0.92; }
+
+    .tour-bar {
+      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--z1), var(--z2), var(--z4)); z-index: 50; transition: width 120ms linear;
+    }
+
+    .bottom-bar {
+      display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px;
+      background: var(--surface); border-top: 1px solid var(--border); backdrop-filter: blur(10px);
+      z-index: 30; flex-wrap: wrap;
+      transition: transform 280ms var(--ease), opacity 280ms var(--ease), background-color 320ms var(--ease);
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text-muted);
+      font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 180ms var(--ease);
+    }
+    .chip:hover { color: var(--text); border-color: var(--text-muted); }
+    .chip.active { color: #ffffff; border-color: transparent; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+    .chip[data-zone="0"].active { background: #334155; }
+    .chip[data-zone="1"].active { background: var(--z1); }
+    .chip[data-zone="2"].active { background: var(--z2); }
+    .chip[data-zone="3"].active { background: var(--z3); }
+    .chip[data-zone="4"].active { background: var(--z4); }
+    .chip[data-zone="5"].active { background: var(--z5); color: #0f172a; }
+    .chip[data-zone="6"].active { background: var(--z6); }
+    .chip-num { font-family: var(--font-mono); font-size: 10.5px; opacity: 0.85; }
+
+    .presenter-card {
+      position: fixed; left: 50%; bottom: 58px; transform: translate(-50%, 16px);
+      width: min(940px, calc(100vw - 32px)); padding: 12px 16px; border-radius: 14px;
+      background: var(--surface-solid); border: 1px solid var(--border);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      opacity: 0; pointer-events: none; z-index: 35;
+      transition: opacity 240ms var(--ease), transform 240ms var(--ease);
+    }
+    .presenter-card.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    body.hud-hidden .presenter-card { bottom: 18px; }
+    .presenter-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .presenter-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .presenter-branch { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .presenter-cue { font-size: 12.5px; color: var(--text); font-style: italic; opacity: 0.92; }
+    .presenter-cmd {
+      font-family: var(--font-mono); font-size: 11.5px; padding: 6px 10px; border-radius: 8px;
+      background: var(--surface-elev); border: 1px solid var(--border); color: var(--z2);
+      white-space: nowrap; flex-shrink: 0;
+    }
+
+    .popover {
+      position: fixed; top: 64px; right: 18px; width: 320px; padding: 14px 16px; border-radius: 14px;
+      background: var(--surface-solid); border: 1px solid var(--border);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42); z-index: 40;
+      opacity: 0; transform: translateY(-8px) scale(0.98); pointer-events: none; transition: all 200ms var(--ease);
+    }
+    .popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+    .pop-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .pop-title { font-size: 13.5px; font-weight: 700; }
+    .pop-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; line-height: 1; }
+    .pop-file {
+      font-family: var(--font-mono); font-size: 10.5px; color: var(--z2); background: var(--surface-elev);
+      padding: 3px 7px; border-radius: 6px; display: inline-block; margin-bottom: 8px; word-break: break-all;
+    }
+    .pop-desc { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin-bottom: 8px; }
+    .pop-cam { font-size: 11.5px; line-height: 1.4; color: var(--text); padding-top: 8px; border-top: 1px solid var(--border); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; z-index: 60;
+      opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease);
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal {
+      width: min(470px, calc(100vw - 32px)); padding: 20px 22px; border-radius: 16px;
+      background: var(--surface-solid); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .modal h2 { font-size: 16px; margin-bottom: 12px; }
+    .shortcut-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 12.5px; align-items: center; }
+    .shortcut-grid kbd {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 2px 7px;
+      border-radius: 6px; background: var(--surface-elev); border: 1px solid var(--border); text-align: center;
+    }
+    .modal-foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
+
+    /* SVG Zone, Tool Pill & Node Styles */
+    .zone-group { cursor: pointer; transition: opacity 320ms var(--ease), filter 320ms var(--ease); }
+    .zone-group.dimmed { opacity: 0.16; filter: saturate(0.25); }
+    .zone-group.active .zone-box { stroke-width: 3.2; filter: url(#glow-active); }
+
+    .node-group { cursor: pointer; transition: transform 180ms var(--ease); }
+    .node-rect {
+      fill: var(--node-bg); stroke: var(--node-border); stroke-width: 1.5;
+      transition: stroke 180ms var(--ease), stroke-width 180ms var(--ease), fill 300ms var(--ease);
+    }
+    .node-group:hover .node-rect { stroke-width: 2.3; }
+
+    .tool-pill-bg { fill: var(--tool-bg); stroke: var(--tool-border); stroke-width: 1; }
+    .tool-pill-txt {
+      font-family: var(--font-sans); font-size: 9.8px; font-weight: 700;
+      fill: var(--text); dominant-baseline: middle;
+    }
+
+    .edge-group { transition: opacity 320ms var(--ease); }
+    .edge-group.dimmed { opacity: 0.12; }
+    .edge-flow { fill: none; stroke-linecap: round; stroke-dasharray: 8 8; animation: flowDash 1.4s linear infinite; }
+    .edge-flow.slow { stroke-dasharray: 10 10; animation-duration: 2.1s; }
+    body.paused .edge-flow { animation-play-state: paused; }
+    @keyframes flowDash { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
+
+    .edge-label-bg { fill: var(--pill-bg); stroke: var(--border); stroke-width: 1; transition: fill 300ms var(--ease); }
+    .edge-label-text {
+      font-family: var(--font-mono); font-size: 9.6px; font-weight: 600;
+      fill: var(--text); text-anchor: middle; dominant-baseline: middle;
+    }
+    .zone-title { font-size: 13.5px; font-weight: 700; fill: var(--text); letter-spacing: -0.01em; }
+    .zone-branch { font-family: var(--font-mono); font-size: 10px; font-weight: 600; fill: var(--text-muted); }
+    .node-title { font-size: 12.4px; font-weight: 700; fill: var(--text); text-anchor: middle; }
+    .node-sub { font-family: var(--font-mono); font-size: 9.6px; fill: var(--text-muted); text-anchor: middle; }
+  </style>
+</head>
+<body>
+  <div class="tour-bar" id="tourBar"></div>
+  <div class="obs-badge" id="obsBadge">ALL ZONES · telco-churn-mlops</div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">telco-churn-mlops (v1.1)</span>
+        <span class="brand-sub">End-to-End IBM Telco Customer Churn MLOps Architecture · Santosh Analytics</span>
+        <span class="status-pill" id="statusPill">ALL ZONES</span>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="btnPlay" title="Play / Pause Flow (Space)">⏸ Pause <kbd>Space</kbd></button>
+        <button class="btn" id="btnSpeed" title="Cycle Flow Speed">1x</button>
+        <button class="btn active" id="btnPackets" title="Toggle Data Packets (P)">● Packets <kbd>P</kbd></button>
+        <button class="btn" id="btnPresenter" title="Toggle Presenter Cue Card (I)">Cue <kbd>I</kbd></button>
+        <button class="btn" id="btnTour" title="Toggle Auto-Tour (T)">Tour <kbd>T</kbd></button>
+        <button class="btn" id="btnTheme" title="Toggle Dark/Light Mode (D)">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" title="Clean OBS Recording Mode (H)">HUD <kbd>H</kbd></button>
+        <button class="btn" id="btnReset" title="Reset View (0 / Esc)">Reset <kbd>0</kbd></button>
+        <button class="btn" id="btnHelp" title="Keyboard Shortcuts (?)">?</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <svg id="arch" viewBox="0 0 1600 860" preserveAspectRatio="xMidYMid meet" role="img" aria-label="telco-churn-mlops 6-zone architecture diagram with tool logos">
+        <defs>
+          <filter id="glow-active" x="-8%" y="-8%" width="116%" height="116%">
+            <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#38bdf8" flood-opacity="0.45" />
+          </filter>
+          <filter id="packet-glow" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+
+          <!-- Arrowhead Markers -->
+          <marker id="arr-z1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z1)" /></marker>
+          <marker id="arr-z2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z2)" /></marker>
+          <marker id="arr-z3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z3)" /></marker>
+          <marker id="arr-z4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z4)" /></marker>
+          <marker id="arr-z5" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z5)" /></marker>
+          <marker id="arr-z6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--z6)" /></marker>
+          <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--edge-cross)" /></marker>
+
+          <!-- ==================== INLINE BRAND TOOL LOGOS (16x16 symbols) ==================== -->
+          <!-- Python -->
+          <symbol id="ico-python" viewBox="0 0 16 16">
+            <path d="M7.9 1C4.6 1 4.8 2.4 4.8 2.4v1.5h3.2v.5H3.5S1 4.1 1 7.6s2.1 3.4 2.1 3.4h1.3V9.3s-.1-2.1 2.1-2.1h3.5s2 0 2-1.9V2.9S12.3 1 7.9 1zm-1.8 1.2a.6.6 0 1 1 0 1.2.6.6 0 0 1 0-1.2z" fill="#3776AB"/>
+            <path d="M8.1 15c3.3 0 3.1-1.4 3.1-1.4v-1.5H8v-.5h4.5s2.5.3 2.5-3.2-2.1-3.4-2.1-3.4h-1.3v1.7s.1 2.1-2.1 2.1H6s-2 0-2 1.9v2.4S3.7 15 8.1 15zm1.8-1.2a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2z" fill="#FFD43B"/>
+          </symbol>
+          <!-- uv (Astral) -->
+          <symbol id="ico-uv" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#DE5FE9"/>
+            <path d="M4.2 5v4.3c0 1.5 1 2.3 2.4 2.3 1.4 0 2.4-.8 2.4-2.3V5h-1.4v4.1c0 .7-.4 1.1-1 1.1s-1-.4-1-1.1V5H4.2zm5.6 0 1.6 6.4h1.3L14.3 5h-1.4l-.9 4.2L11.2 5H9.8z" fill="#1E1B4B"/>
+          </symbol>
+          <!-- Pydantic -->
+          <symbol id="ico-pydantic" viewBox="0 0 16 16">
+            <polygon points="8,1 14,4.5 14,11.5 8,15 2,11.5 2,4.5" fill="#E92063"/>
+            <path d="M5.5 11.5V4.5h3.1c1.5 0 2.4.8 2.4 2.1 0 1.3-.9 2.1-2.4 2.1H7v2.8H5.5zm1.5-4.1h1.4c.7 0 1.1-.3 1.1-.8s-.4-.8-1.1-.8H7v1.6z" fill="#fff"/>
+          </symbol>
+          <!-- Pandera -->
+          <symbol id="ico-pandera" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#2563EB"/>
+            <path d="M4.5 8.3 6.9 10.7 11.8 5.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </symbol>
+          <!-- Plotly -->
+          <symbol id="ico-plotly" viewBox="0 0 16 16">
+            <rect x="1" y="1" width="14" height="14" rx="3" fill="#3F4F75"/>
+            <circle cx="4.5" cy="4.5" r="1.2" fill="#38BDF8"/>
+            <circle cx="8" cy="4.5" r="1.2" fill="#38BDF8"/>
+            <circle cx="11.5" cy="4.5" r="1.2" fill="#38BDF8"/>
+            <rect x="3.5" y="9" width="2" height="4" rx="0.6" fill="#fff"/>
+            <rect x="7" y="7" width="2" height="6" rx="0.6" fill="#38BDF8"/>
+            <rect x="10.5" y="8" width="2" height="5" rx="0.6" fill="#fff"/>
+          </symbol>
+          <!-- DVC -->
+          <symbol id="ico-dvc" viewBox="0 0 16 16">
+            <polygon points="8,1.5 14.5,8 8,14.5 1.5,8" fill="#945DD6"/>
+            <circle cx="8" cy="5.5" r="1.5" fill="#13ADC7"/>
+            <circle cx="5.5" cy="10" r="1.5" fill="#F46837"/>
+            <circle cx="10.5" cy="10" r="1.5" fill="#fff"/>
+          </symbol>
+          <!-- DagsHub -->
+          <symbol id="ico-dagshub" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#0F766E"/>
+            <circle cx="5" cy="5.5" r="1.5" fill="#5EEAD4"/>
+            <circle cx="11" cy="5.5" r="1.5" fill="#5EEAD4"/>
+            <circle cx="8" cy="11" r="1.7" fill="#fff"/>
+            <path d="M5 7v1.5L8 10M11 7v1.5L8 10" stroke="#5EEAD4" stroke-width="1.3" fill="none"/>
+          </symbol>
+          <!-- Scikit-learn -->
+          <symbol id="ico-sklearn" viewBox="0 0 16 16">
+            <circle cx="6.5" cy="8.5" r="4.8" fill="#F7931E"/>
+            <circle cx="10.5" cy="6.5" r="3.6" fill="#3499CD" fill-opacity="0.9"/>
+          </symbol>
+          <!-- Optuna -->
+          <symbol id="ico-optuna" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6.5" fill="#1D4ED8"/>
+            <path d="M4 11c1.2-4.2 2.8-6 4-6s2.8 1.8 4 6" fill="none" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="8" cy="5" r="1.5" fill="#FDE047"/>
+          </symbol>
+          <!-- LightGBM -->
+          <symbol id="ico-lgbm" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#047857"/>
+            <path d="M9.2 2.8 4.8 8.6h3.1L6.8 13.2l4.4-5.8H8.1l1.1-4.6z" fill="#FACC15"/>
+          </symbol>
+          <!-- SHAP -->
+          <symbol id="ico-shap" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#1E293B"/>
+            <rect x="3" y="4" width="6" height="2.2" rx="1" fill="#F43F5E"/>
+            <rect x="7" y="7" width="6" height="2.2" rx="1" fill="#38BDF8"/>
+            <rect x="4" y="10" width="7" height="2.2" rx="1" fill="#F43F5E"/>
+          </symbol>
+          <!-- MLflow -->
+          <symbol id="ico-mlflow" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6.5" fill="#0194E2"/>
+            <path d="M4.2 10.5c.8-3.2 2.4-5 4.8-5h1.5M9.2 3.8 11.4 5.5 9.2 7.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </symbol>
+          <!-- FastAPI -->
+          <symbol id="ico-fastapi" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6.5" fill="#009688"/>
+            <path d="M8.8 3.2 4.8 8.8h3.1l-.7 4 4-5.6H8.1l.7-4z" fill="#fff"/>
+          </symbol>
+          <!-- Streamlit -->
+          <symbol id="ico-streamlit" viewBox="0 0 16 16">
+            <polygon points="8,2.5 14.5,12.5 1.5,12.5" fill="#FF4B4B"/>
+            <polygon points="8,5.8 11.5,11.5 4.5,11.5" fill="#FF8C8C"/>
+          </symbol>
+          <!-- Docker -->
+          <symbol id="ico-docker" viewBox="0 0 16 16">
+            <rect x="1" y="1" width="14" height="14" rx="3" fill="#0DB7ED"/>
+            <rect x="3.2" y="6.8" width="2" height="1.8" fill="#fff"/>
+            <rect x="5.7" y="6.8" width="2" height="1.8" fill="#fff"/>
+            <rect x="8.2" y="6.8" width="2" height="1.8" fill="#fff"/>
+            <rect x="5.7" y="4.5" width="2" height="1.8" fill="#fff"/>
+            <path d="M2.5 9.5h10.5c-.4 2.2-2.2 3.3-5.2 3.3-3 0-4.9-1.1-5.3-3.3z" fill="#fff"/>
+          </symbol>
+          <!-- GitHub Actions -->
+          <symbol id="ico-gha" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6.5" fill="#2088FF"/>
+            <polygon points="6.5,5 11.5,8 6.5,11" fill="#fff"/>
+          </symbol>
+          <!-- Trivy -->
+          <symbol id="ico-trivy" viewBox="0 0 16 16">
+            <path d="M8 1.5 13.5 4v4.3c0 3.2-2.3 5.2-5.5 6.2-3.2-1-5.5-3-5.5-6.2V4L8 1.5z" fill="#1904DA"/>
+            <path d="M5.5 8.2 7.2 9.9 10.8 6.2" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </symbol>
+          <!-- Render -->
+          <symbol id="ico-render" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#46E3B7"/>
+            <path d="M5 11.5V4.8h3.5c1.5 0 2.5.8 2.5 2.1 0 1-.6 1.7-1.6 2l1.8 2.6H9.3L7.8 9.2H6.6v2.3H5zm1.6-3.6h1.7c.7 0 1.1-.4 1.1-.9s-.4-.9-1.1-.9H6.6v1.8z" fill="#0F172A"/>
+          </symbol>
+          <!-- Evidently AI -->
+          <symbol id="ico-evidently" viewBox="0 0 16 16">
+            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#EF4444"/>
+            <path d="M3.5 10.5 6.3 7.5 8.8 9.5 12.5 5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12.5" cy="5" r="1.2" fill="#FDE047"/>
+          </symbol>
+        </defs>
+
+        <!-- Clickable background reset -->
+        <rect x="0" y="0" width="1600" height="860" fill="transparent" id="bgReset" />
+
+        <!-- ==================== ZONE 1: Foundations, Config & Data Quality ==================== -->
+        <g class="zone-group" id="zone-1" data-zone="1">
+          <rect class="zone-box" x="28" y="22" width="490" height="378" rx="18" fill="var(--z1-bg)" stroke="var(--z1-border)" stroke-width="2" />
+          <circle cx="58" cy="52" r="14" fill="var(--z1)" />
+          <text x="58" y="57" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="var(--font-mono)">1</text>
+          <text class="zone-title" x="82" y="51">Foundations, Config &amp; Data Quality</text>
+          <text class="zone-branch" x="82" y="67">ep-01-setup-eda · v0.1-ep01</text>
+
+          <!-- Zone 1 Tool Logos Bar -->
+          <g transform="translate(46, 80)">
+            <rect class="tool-pill-bg" x="0" y="0" width="76" height="22" rx="11"/><use href="#ico-python" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">Python</text>
+            <rect class="tool-pill-bg" x="82" y="0" width="52" height="22" rx="11"/><use href="#ico-uv" x="88" y="3" width="16" height="16"/><text class="tool-pill-txt" x="108" y="11.5">uv</text>
+            <rect class="tool-pill-bg" x="140" y="0" width="84" height="22" rx="11"/><use href="#ico-pydantic" x="146" y="3" width="16" height="16"/><text class="tool-pill-txt" x="166" y="11.5">Pydantic</text>
+            <rect class="tool-pill-bg" x="230" y="0" width="82" height="22" rx="11"/><use href="#ico-pandera" x="236" y="3" width="16" height="16"/><text class="tool-pill-txt" x="256" y="11.5">Pandera</text>
+            <rect class="tool-pill-bg" x="318" y="0" width="70" height="22" rx="11"/><use href="#ico-plotly" x="324" y="3" width="16" height="16"/><text class="tool-pill-txt" x="344" y="11.5">Plotly</text>
+          </g>
+
+          <g class="node-group" data-node="RAW" data-zone="1">
+            <rect class="node-rect" x="52" y="120" width="204" height="72" rx="12" />
+            <text class="node-title" x="154" y="150">IBM Telco Raw CSV</text>
+            <text class="node-sub" x="154" y="170">7,043 rows · sole DVC ingest</text>
+          </g>
+          <g class="node-group" data-node="CFG" data-zone="1">
+            <rect class="node-rect" x="52" y="232" width="204" height="72" rx="12" />
+            <text class="node-title" x="154" y="262">params.yaml + Contracts</text>
+            <text class="node-sub" x="154" y="282">Pydantic v2 · 9 features</text>
+          </g>
+          <g class="node-group" data-node="VAL" data-zone="1">
+            <rect class="node-rect" x="292" y="146" width="204" height="78" rx="12" />
+            <text class="node-title" x="394" y="178">Split Pandera Gate</text>
+            <text class="node-sub" x="394" y="198">strict trap · clean 0-null</text>
+          </g>
+          <g class="node-group" data-node="EDA" data-zone="1">
+            <rect class="node-rect" x="292" y="274" width="204" height="74" rx="12" />
+            <text class="node-title" x="394" y="304">Train-Only EDA Report</text>
+            <text class="node-sub" x="394" y="324">Plotly HTML · zero leakage</text>
+          </g>
+        </g>
+
+        <!-- ==================== ZONE 2: DVC Pipeline & Features ==================== -->
+        <g class="zone-group" id="zone-2" data-zone="2">
+          <rect class="zone-box" x="554" y="22" width="490" height="378" rx="18" fill="var(--z2-bg)" stroke="var(--z2-border)" stroke-width="2" />
+          <circle cx="584" cy="52" r="14" fill="var(--z2)" />
+          <text x="584" y="57" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="var(--font-mono)">2</text>
+          <text class="zone-title" x="608" y="51">DVC Pipeline &amp; Features</text>
+          <text class="zone-branch" x="608" y="67">ep-02-dvc-features · v0.2-ep02</text>
+
+          <!-- Zone 2 Tool Logos Bar -->
+          <g transform="translate(572, 80)">
+            <rect class="tool-pill-bg" x="0" y="0" width="66" height="22" rx="11"/><use href="#ico-dvc" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">DVC</text>
+            <rect class="tool-pill-bg" x="72" y="0" width="88" height="22" rx="11"/><use href="#ico-dagshub" x="78" y="3" width="16" height="16"/><text class="tool-pill-txt" x="98" y="11.5">DagsHub</text>
+            <rect class="tool-pill-bg" x="166" y="0" width="96" height="22" rx="11"/><use href="#ico-sklearn" x="172" y="3" width="16" height="16"/><text class="tool-pill-txt" x="192" y="11.5">Scikit-learn</text>
+          </g>
+
+          <g class="node-group" data-node="DAG" data-zone="2">
+            <rect class="node-rect" x="598" y="122" width="402" height="68" rx="12" />
+            <text class="node-title" x="799" y="151">DVC Stage DAG + Remote</text>
+            <text class="node-sub" x="799" y="170">dvc.yaml · dvc.lock caching · skip unchanged</text>
+          </g>
+          <g class="node-group" data-node="SPLIT" data-zone="2">
+            <rect class="node-rect" x="598" y="212" width="402" height="68" rx="12" />
+            <text class="node-title" x="799" y="241">Locked 80/20 Holdout Split</text>
+            <text class="node-sub" x="799" y="260">stratified 26.54% churn · untouched test.parquet</text>
+          </g>
+          <g class="node-group" data-node="FEAT" data-zone="2">
+            <rect class="node-rect" x="598" y="302" width="402" height="68" rx="12" />
+            <text class="node-title" x="799" y="331">Leak-Free ColumnTransformer</text>
+            <text class="node-sub" x="799" y="350">3 num + 6 cat · fit strictly inside 5-fold CV</text>
+          </g>
+        </g>
+
+        <!-- ==================== ZONE 3: Tuning, MLflow & Registry ==================== -->
+        <g class="zone-group" id="zone-3" data-zone="3">
+          <rect class="zone-box" x="1080" y="22" width="492" height="378" rx="18" fill="var(--z3-bg)" stroke="var(--z3-border)" stroke-width="2" />
+          <circle cx="1110" cy="52" r="14" fill="var(--z3)" />
+          <text x="1110" y="57" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="var(--font-mono)">3</text>
+          <text class="zone-title" x="1134" y="51">Tuning, MLflow &amp; Registry</text>
+          <text class="zone-branch" x="1134" y="67">ep-03-optuna-mlflow · v0.3-ep03</text>
+
+          <!-- Zone 3 Tool Logos Bar -->
+          <g transform="translate(1098, 80)">
+            <rect class="tool-pill-bg" x="0" y="0" width="76" height="22" rx="11"/><use href="#ico-optuna" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">Optuna</text>
+            <rect class="tool-pill-bg" x="82" y="0" width="90" height="22" rx="11"/><use href="#ico-lgbm" x="88" y="3" width="16" height="16"/><text class="tool-pill-txt" x="108" y="11.5">LightGBM</text>
+            <rect class="tool-pill-bg" x="178" y="0" width="68" height="22" rx="11"/><use href="#ico-shap" x="184" y="3" width="16" height="16"/><text class="tool-pill-txt" x="204" y="11.5">SHAP</text>
+            <rect class="tool-pill-bg" x="252" y="0" width="78" height="22" rx="11"/><use href="#ico-mlflow" x="258" y="3" width="16" height="16"/><text class="tool-pill-txt" x="278" y="11.5">MLflow</text>
+          </g>
+
+          <g class="node-group" data-node="BASE" data-zone="3">
+            <rect class="node-rect" x="1104" y="116" width="188" height="60" rx="12" />
+            <text class="node-title" x="1198" y="142">Dummy + LogReg</text>
+            <text class="node-sub" x="1198" y="160">73.5% accuracy trap</text>
+          </g>
+          <g class="node-group" data-node="OPT" data-zone="3">
+            <rect class="node-rect" x="1312" y="116" width="236" height="60" rx="12" />
+            <text class="node-title" x="1430" y="142">Optuna LightGBM + OOF</text>
+            <text class="node-sub" x="1430" y="160">25 trials · recall/prec policy</text>
+          </g>
+          <g class="node-group" data-node="MLF" data-zone="3">
+            <rect class="node-rect" x="1142" y="202" width="368" height="58" rx="12" />
+            <text class="node-title" x="1326" y="227">MLflow Tracking + SHAP + Brier</text>
+            <text class="node-sub" x="1326" y="245">PR-AUC 0.6596 · slice audit · ref.parquet</text>
+          </g>
+          <g class="node-group" data-node="GATE" data-zone="3">
+            <polygon class="node-rect" points="1326,282 1412,324 1326,366 1240,324" style="stroke:var(--z3);stroke-width:2;" />
+            <text class="node-title" x="1326" y="321" style="font-size:11px;">Passes all</text>
+            <text class="node-title" x="1326" y="336" style="font-size:11px;">gates?</text>
+          </g>
+          <g class="node-group" data-node="CHAMP" data-zone="3">
+            <rect class="node-rect" x="1436" y="294" width="120" height="60" rx="12" style="stroke:var(--z4);stroke-width:2.2;" />
+            <text class="node-title" x="1496" y="320" style="fill:var(--z4);">@champion</text>
+            <text class="node-sub" x="1496" y="338">v1 · MODEL_CARD</text>
+          </g>
+          <g class="node-group" data-node="CHAL" data-zone="3">
+            <rect class="node-rect" x="1100" y="294" width="120" height="60" rx="12" />
+            <text class="node-title" x="1160" y="320">@challenger</text>
+            <text class="node-sub" x="1160" y="338">prod protected</text>
+          </g>
+        </g>
+
+        <!-- ==================== ZONE 6: 3-Tier Drift & CT Loop (Bottom Left) ==================== -->
+        <g class="zone-group" id="zone-6" data-zone="6">
+          <rect class="zone-box" x="28" y="438" width="490" height="340" rx="18" fill="var(--z6-bg)" stroke="var(--z6-border)" stroke-width="2" />
+          <circle cx="58" cy="468" r="14" fill="var(--z6)" />
+          <text x="58" y="473" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="var(--font-mono)">6</text>
+          <text class="zone-title" x="82" y="467">3-Tier Drift &amp; CT Loop</text>
+          <text class="zone-branch" x="82" y="483">ep-06-drift-loop · v0.6-ep06</text>
+
+          <!-- Zone 6 Tool Logos Bar -->
+          <g transform="translate(46, 496)">
+            <rect class="tool-pill-bg" x="0" y="0" width="98" height="22" rx="11"/><use href="#ico-evidently" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">Evidently AI</text>
+            <rect class="tool-pill-bg" x="104" y="0" width="76" height="22" rx="11"/><use href="#ico-python" x="110" y="3" width="16" height="16"/><text class="tool-pill-txt" x="130" y="11.5">Python</text>
+            <rect class="tool-pill-bg" x="186" y="0" width="112" height="22" rx="11"/><use href="#ico-gha" x="192" y="3" width="16" height="16"/><text class="tool-pill-txt" x="212" y="11.5">GitHub Issues</text>
+          </g>
+
+          <g class="node-group" data-node="SIM" data-zone="6">
+            <rect class="node-rect" x="56" y="538" width="210" height="72" rx="12" />
+            <text class="node-title" x="161" y="569">Traffic + Delayed Labels</text>
+            <text class="node-sub" x="161" y="589">clean · covariate · drift</text>
+          </g>
+          <g class="node-group" data-node="EV" data-zone="6">
+            <rect class="node-rect" x="56" y="646" width="210" height="76" rx="12" />
+            <text class="node-title" x="161" y="676">Evidently 3-Tier Check</text>
+            <text class="node-sub" x="161" y="695">Data 0.30 · Pred · Recall</text>
+          </g>
+          <g class="node-group" data-node="ALERT" data-zone="6">
+            <polygon class="node-rect" points="396,574 486,626 396,678 306,626" style="stroke:var(--z6);stroke-width:2;" />
+            <text class="node-title" x="396" y="622" style="font-size:11px;">Drift &gt; 30%</text>
+            <text class="node-title" x="396" y="638" style="font-size:11px;">or Drop &gt; 8%?</text>
+          </g>
+        </g>
+
+        <!-- ==================== ZONE 5: CI / CT / CD & Cloud (Bottom Center) ==================== -->
+        <g class="zone-group" id="zone-5" data-zone="5">
+          <rect class="zone-box" x="554" y="438" width="490" height="340" rx="18" fill="var(--z5-bg)" stroke="var(--z5-border)" stroke-width="2" />
+          <circle cx="584" cy="468" r="14" fill="var(--z5)" />
+          <text x="584" y="473" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800" font-family="var(--font-mono)">5</text>
+          <text class="zone-title" x="608" y="467">CI / CT / CD &amp; Cloud</text>
+          <text class="zone-branch" x="608" y="483">ep-05-cicd-cml · v0.5-ep05</text>
+
+          <!-- Zone 5 Tool Logos Bar -->
+          <g transform="translate(572, 496)">
+            <rect class="tool-pill-bg" x="0" y="0" width="114" height="22" rx="11"/><use href="#ico-gha" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">GitHub Actions</text>
+            <rect class="tool-pill-bg" x="120" y="0" width="66" height="22" rx="11"/><use href="#ico-trivy" x="126" y="3" width="16" height="16"/><text class="tool-pill-txt" x="146" y="11.5">Trivy</text>
+            <rect class="tool-pill-bg" x="192" y="0" width="76" height="22" rx="11"/><use href="#ico-docker" x="198" y="3" width="16" height="16"/><text class="tool-pill-txt" x="218" y="11.5">GHCR</text>
+            <rect class="tool-pill-bg" x="274" y="0" width="78" height="22" rx="11"/><use href="#ico-render" x="280" y="3" width="16" height="16"/><text class="tool-pill-txt" x="300" y="11.5">Render</text>
+          </g>
+
+          <g class="node-group" data-node="CI" data-zone="5">
+            <rect class="node-rect" x="598" y="534" width="402" height="66" rx="12" />
+            <text class="node-title" x="799" y="562">ci.yml (PR Quality + Security)</text>
+            <text class="node-sub" x="799" y="581">ruff · mypy · uv audit · pytest · Trivy CVE</text>
+          </g>
+          <g class="node-group" data-node="CT" data-zone="5">
+            <rect class="node-rect" x="598" y="616" width="402" height="66" rx="12" />
+            <text class="node-title" x="799" y="644">train.yml (CT + CML Report)</text>
+            <text class="node-sub" x="799" y="663">dvc repro · PR metric table + SHAP (prod safe)</text>
+          </g>
+          <g class="node-group" data-node="CD" data-zone="5">
+            <rect class="node-rect" x="598" y="698" width="402" height="62" rx="12" />
+            <text class="node-title" x="799" y="725">release.yml (CD + Render)</text>
+            <text class="node-sub" x="799" y="744">resolve MODEL_VERSION · GHCR SHA · /ready smoke</text>
+          </g>
+        </g>
+
+        <!-- ==================== ZONE 4: Serving, UI & Docker (Bottom Right) ==================== -->
+        <g class="zone-group" id="zone-4" data-zone="4">
+          <rect class="zone-box" x="1080" y="438" width="492" height="340" rx="18" fill="var(--z4-bg)" stroke="var(--z4-border)" stroke-width="2" />
+          <circle cx="1110" cy="468" r="14" fill="var(--z4)" />
+          <text x="1110" y="473" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="var(--font-mono)">4</text>
+          <text class="zone-title" x="1134" y="467">Serving, UI &amp; Docker</text>
+          <text class="zone-branch" x="1134" y="483">ep-04-fastapi-docker · v0.4-ep04</text>
+
+          <!-- Zone 4 Tool Logos Bar -->
+          <g transform="translate(1098, 496)">
+            <rect class="tool-pill-bg" x="0" y="0" width="80" height="22" rx="11"/><use href="#ico-fastapi" x="6" y="3" width="16" height="16"/><text class="tool-pill-txt" x="26" y="11.5">FastAPI</text>
+            <rect class="tool-pill-bg" x="86" y="0" width="88" height="22" rx="11"/><use href="#ico-streamlit" x="92" y="3" width="16" height="16"/><text class="tool-pill-txt" x="112" y="11.5">Streamlit</text>
+            <rect class="tool-pill-bg" x="180" y="0" width="78" height="22" rx="11"/><use href="#ico-docker" x="186" y="3" width="16" height="16"/><text class="tool-pill-txt" x="206" y="11.5">Docker</text>
+            <rect class="tool-pill-bg" x="264" y="0" width="84" height="22" rx="11"/><use href="#ico-pydantic" x="270" y="3" width="16" height="16"/><text class="tool-pill-txt" x="290" y="11.5">Pydantic</text>
+          </g>
+
+          <g class="node-group" data-node="UI" data-zone="4">
+            <rect class="node-rect" x="1104" y="538" width="184" height="74" rx="12" />
+            <text class="node-title" x="1196" y="568">Streamlit 9-Field UI</text>
+            <text class="node-sub" x="1196" y="588">Risk gauge · Batch CSV</text>
+          </g>
+          <g class="node-group" data-node="API" data-zone="4">
+            <rect class="node-rect" x="1318" y="534" width="230" height="84" rx="12" style="stroke:var(--z4);stroke-width:2;" />
+            <text class="node-title" x="1433" y="563">FastAPI Service</text>
+            <text class="node-sub" x="1433" y="582">/predict · /predict/batch</text>
+            <text class="node-sub" x="1433" y="598">fail-closed /ready (503)</text>
+          </g>
+          <g class="node-group" data-node="IMG" data-zone="4">
+            <rect class="node-rect" x="1104" y="654" width="204" height="74" rx="12" />
+            <text class="node-title" x="1206" y="684">Multi-stage uv Docker</text>
+            <text class="node-sub" x="1206" y="704">slim · non-root appuser</text>
+          </g>
+          <g class="node-group" data-node="LOG" data-zone="4">
+            <rect class="node-rect" x="1330" y="654" width="218" height="74" rx="12" />
+            <text class="node-title" x="1439" y="684">Safe Stdout JSON Logs</text>
+            <text class="node-sub" x="1439" y="704">structlog · no raw PII</text>
+          </g>
+        </g>
+
+        <!-- ==================== ANIMATED EDGES ==================== -->
+        <g id="edges-layer">
+          <!-- Z1 internal -->
+          <g class="edge-group" data-zones="1"><path id="e-raw-val" class="edge-flow" d="M 256 156 C 276 156, 272 172, 290 172" stroke="var(--z1)" stroke-width="2.2" marker-end="url(#arr-z1)" /></g>
+          <g class="edge-group" data-zones="1"><path id="e-cfg-val" class="edge-flow" d="M 256 268 C 276 268, 272 204, 290 204" stroke="var(--z1)" stroke-width="2.2" marker-end="url(#arr-z1)" /></g>
+          <g class="edge-group" data-zones="1"><path id="e-val-eda" class="edge-flow" d="M 394 224 L 394 272" stroke="var(--z1)" stroke-width="2.2" marker-end="url(#arr-z1)" /></g>
+
+          <!-- Z2 internal -->
+          <g class="edge-group" data-zones="2"><path id="e-dag-split" class="edge-flow" d="M 799 190 L 799 210" stroke="var(--z2)" stroke-width="2.2" marker-end="url(#arr-z2)" /></g>
+          <g class="edge-group" data-zones="2"><path id="e-split-feat" class="edge-flow" d="M 799 280 L 799 300" stroke="var(--z2)" stroke-width="2.2" marker-end="url(#arr-z2)" /></g>
+
+          <!-- Z3 internal -->
+          <g class="edge-group" data-zones="3"><path id="e-base-mlf" class="edge-flow" d="M 1198 176 C 1198 192, 1236 188, 1236 200" stroke="var(--z3)" stroke-width="2.2" marker-end="url(#arr-z3)" /></g>
+          <g class="edge-group" data-zones="3"><path id="e-opt-mlf" class="edge-flow" d="M 1430 176 C 1430 192, 1396 188, 1396 200" stroke="var(--z3)" stroke-width="2.2" marker-end="url(#arr-z3)" /></g>
+          <g class="edge-group" data-zones="3"><path id="e-mlf-gate" class="edge-flow" d="M 1326 260 L 1326 280" stroke="var(--z3)" stroke-width="2.2" marker-end="url(#arr-z3)" /></g>
+          <g class="edge-group" data-zones="3">
+            <path id="e-gate-champ" class="edge-flow" d="M 1412 324 L 1434 324" stroke="var(--z4)" stroke-width="2.4" marker-end="url(#arr-z4)" />
+            <rect class="edge-label-bg" x="1410" y="298" width="28" height="16" rx="6" />
+            <text class="edge-label-text" x="1424" y="306" style="fill:var(--z4);">Yes</text>
+          </g>
+          <g class="edge-group" data-zones="3">
+            <path id="e-gate-chal" class="edge-flow" d="M 1240 324 L 1222 324" stroke="var(--z3)" stroke-width="2" marker-end="url(#arr-z3)" />
+            <rect class="edge-label-bg" x="1217" y="298" width="26" height="16" rx="6" />
+            <text class="edge-label-text" x="1230" y="306">No</text>
+          </g>
+
+          <!-- Z4 internal -->
+          <g class="edge-group" data-zones="4"><path id="e-ui-api" class="edge-flow" d="M 1288 575 L 1316 575" stroke="var(--z4)" stroke-width="2.2" marker-end="url(#arr-z4)" /></g>
+          <g class="edge-group" data-zones="4"><path id="e-api-log" class="edge-flow" d="M 1439 618 L 1439 652" stroke="var(--z4)" stroke-width="2.2" marker-end="url(#arr-z4)" /></g>
+          <g class="edge-group" data-zones="4"><path id="e-img-api" class="edge-flow slow" d="M 1206 654 C 1206 628, 1344 638, 1344 618" stroke="var(--edge-cross)" stroke-width="1.8" /></g>
+
+          <!-- Z5 internal -->
+          <g class="edge-group" data-zones="5"><path id="e-ci-ct" class="edge-flow" d="M 799 600 L 799 614" stroke="var(--z5)" stroke-width="2.2" marker-end="url(#arr-z5)" /></g>
+          <g class="edge-group" data-zones="5"><path id="e-ct-cd" class="edge-flow" d="M 799 682 L 799 696" stroke="var(--z5)" stroke-width="2.2" marker-end="url(#arr-z5)" /></g>
+
+          <!-- Z6 internal -->
+          <g class="edge-group" data-zones="6"><path id="e-sim-ev" class="edge-flow" d="M 161 610 L 161 644" stroke="var(--z6)" stroke-width="2.2" marker-end="url(#arr-z6)" /></g>
+          <g class="edge-group" data-zones="6"><path id="e-ev-alert" class="edge-flow" d="M 266 684 C 292 684, 286 626, 304 626" stroke="var(--z6)" stroke-width="2.2" marker-end="url(#arr-z6)" /></g>
+
+          <!-- ========== CROSS-ZONE ROUTED EDGES ========== -->
+          <g class="edge-group" data-zones="1,2">
+            <path id="e-val-dag" class="edge-flow" d="M 496 180 C 536 180, 548 156, 596 156" stroke="var(--z2)" stroke-width="2.5" marker-end="url(#arr-z2)" />
+            <rect class="edge-label-bg" x="492" y="130" width="102" height="19" rx="9.5" />
+            <text class="edge-label-text" x="543" y="139.5">Clean Parquet</text>
+          </g>
+
+          <g class="edge-group" data-zones="2,3">
+            <path id="e-feat-base" class="edge-flow" d="M 1000 336 C 1068 336, 1054 146, 1102 146" stroke="var(--z3)" stroke-width="2.4" marker-end="url(#arr-z3)" />
+            <rect class="edge-label-bg" x="1014" y="226" width="96" height="19" rx="9.5" />
+            <text class="edge-label-text" x="1062" y="235.5">5-fold Pipeline</text>
+          </g>
+
+          <g class="edge-group" data-zones="3,4">
+            <path id="e-champ-api" class="edge-flow" d="M 1496 354 C 1496 420, 1468 450, 1468 532" stroke="var(--z4)" stroke-width="2.8" marker-end="url(#arr-z4)" />
+            <rect class="edge-label-bg" x="1406" y="408" width="148" height="20" rx="10" />
+            <text class="edge-label-text" x="1480" y="418" style="fill:var(--z4);">Pinned MODEL_VERSION</text>
+          </g>
+
+          <g class="edge-group" data-zones="5,4">
+            <path id="e-cd-api" class="edge-flow slow" d="M 1000 729 C 1072 729, 1056 632, 1280 632 C 1310 632, 1340 626, 1364 618" stroke="var(--z5)" stroke-width="2.4" marker-end="url(#arr-z5)" />
+            <rect class="edge-label-bg" x="1016" y="672" width="102" height="19" rx="9.5" />
+            <text class="edge-label-text" x="1067" y="681.5" style="fill:var(--z5);">GHCR SHA Deploy</text>
+          </g>
+
+          <g class="edge-group" data-zones="4,6">
+            <path id="e-api-sim" class="edge-flow" d="M 1548 576 L 1582 576 Q 1588 576 1588 588 L 1588 806 Q 1588 818 1574 818 L 174 818 Q 160 818 160 806 L 160 766 C 160 744, 42 758, 42 694 L 42 574 Q 42 574 54 574" stroke="var(--z4)" stroke-width="2.6" marker-end="url(#arr-z4)" />
+            <rect class="edge-label-bg" x="690" y="807" width="224" height="22" rx="11" />
+            <text class="edge-label-text" x="802" y="818" style="fill:var(--z4);">Reference + Delayed Churn Labels</text>
+          </g>
+
+          <g class="edge-group" data-zones="6,5">
+            <path id="e-alert-ct" class="edge-flow" d="M 486 626 C 538 626, 540 648, 596 648" stroke="var(--z6)" stroke-width="2.8" marker-end="url(#arr-z6)" />
+            <rect class="edge-label-bg" x="466" y="592" width="144" height="20" rx="10" />
+            <text class="edge-label-text" x="538" y="602" style="fill:var(--z6);">Yes: Issue + CT Dispatch</text>
+          </g>
+
+          <g class="edge-group" data-zones="6,4">
+            <path id="e-alert-ok" class="edge-flow slow" d="M 396 574 L 396 426 Q 396 416 410 416 L 1364 416 Q 1378 416 1378 430 L 1378 532" stroke="var(--edge-cross)" stroke-width="2" marker-end="url(#arr-slate)" />
+            <rect class="edge-label-bg" x="742" y="406" width="118" height="20" rx="10" />
+            <text class="edge-label-text" x="801" y="416">No: keep serving</text>
+          </g>
+        </g>
+
+        <g id="packets-layer" pointer-events="none"></g>
+      </svg>
+    </main>
+
+    <nav class="bottom-bar" id="bottomBar" aria-label="Architecture Chapters">
+      <button class="chip active" data-zone="0"><span class="chip-num">0</span>All Zones</button>
+      <button class="chip" data-zone="1"><span class="chip-num">1</span>Setup &amp; EDA</button>
+      <button class="chip" data-zone="2"><span class="chip-num">2</span>DVC &amp; Features</button>
+      <button class="chip" data-zone="3"><span class="chip-num">3</span>Optuna &amp; MLflow</button>
+      <button class="chip" data-zone="4"><span class="chip-num">4</span>FastAPI &amp; Docker</button>
+      <button class="chip" data-zone="5"><span class="chip-num">5</span>CI / CT / CD</button>
+      <button class="chip" data-zone="6"><span class="chip-num">6</span>3-Tier Drift</button>
+    </nav>
+  </div>
+
+  <!-- Presenter Cue Card (I key) -->
+  <aside class="presenter-card" id="presenterCard" aria-live="polite">
+    <div class="presenter-left">
+      <div class="presenter-title">
+        <span id="presTitle">Zone 1 · Foundations, Config &amp; Data Quality</span>
+        <span class="presenter-branch" id="presBranch">ep-01-setup-eda · v0.1-ep01</span>
+      </div>
+      <div class="presenter-cue" id="presCue"></div>
+    </div>
+    <code class="presenter-cmd" id="presCmd"></code>
+  </aside>
+
+  <!-- Node Detail Popover -->
+  <aside class="popover" id="popover" role="dialog" aria-label="Component details">
+    <div class="pop-head">
+      <div class="pop-title" id="popTitle"></div>
+      <button class="pop-close" id="popClose" aria-label="Close">×</button>
+    </div>
+    <div class="pop-file" id="popFile"></div>
+    <div class="pop-desc" id="popDesc"></div>
+    <div class="pop-cam" id="popCam"></div>
+  </aside>
+
+  <!-- Help Modal (?) -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal">
+      <h2>OBS &amp; Recording Shortcuts</h2>
+      <div class="shortcut-grid">
+        <kbd>1 – 6</kbd><span>Spotlight Zone 1–6 (press again to reset)</span>
+        <kbd>0 / Esc</kbd><span>Overview (all 6 zones)</span>
+        <kbd>← / →</kbd><span>Step previous / next chapter zone</span>
+        <kbd>Space</kbd><span>Play / Pause directional flow animation</span>
+        <kbd>P</kbd><span>Toggle glowing data packets</span>
+        <kbd>D / L</kbd><span>Toggle Dark Studio / Light Keynote theme</span>
+        <kbd>H</kbd><span>Hide / Show HUD chrome (clean OBS feed)</span>
+        <kbd>I</kbd><span>Toggle Presenter cue card + Hinglish prompt</span>
+        <kbd>T</kbd><span>Toggle Auto-Tour (5s per zone)</span>
+        <kbd>?</kbd><span>Toggle this shortcut legend</span>
+      </div>
+      <div class="modal-foot">
+        <strong>OBS URL Params:</strong> Append <code>?zone=1&amp;theme=dark&amp;hud=0</code> to lock a Browser Source to Episode 1. Click any node for exact file path &amp; camera cue.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const ZONES = {
+        1: {
+          title: "Zone 1 · Foundations, Config & Data Quality",
+          branch: "ep-01-setup-eda · v0.1-ep01",
+          cmd: "uv run python -m telco_churn.data.validate --mode strict",
+          cue: "\"Dekho, real IBM data mein 11 whitespace rows aate hain—Pandera ne training se pehle hi pakad liya!\""
+        },
+        2: {
+          title: "Zone 2 · DVC Pipeline & Features",
+          branch: "ep-02-dvc-features · v0.2-ep02",
+          cmd: "uv run dvc dag && uv run dvc repro",
+          cue: "\"Sirf hyperparameter change kiya, toh DVC ne data validation dobara nahi chalaya—zero wasted compute!\""
+        },
+        3: {
+          title: "Zone 3 · Tuning, MLflow & Registry",
+          branch: "ep-03-optuna-mlflow · v0.3-ep03",
+          cmd: "uv run dvc repro register",
+          cue: "\"Dummy model 73.5% accuracy deta hai par 0% recall—OOF threshold + @champion gate prod ko safe rakhta hai.\""
+        },
+        4: {
+          title: "Zone 4 · Serving, UI & Docker",
+          branch: "ep-04-fastapi-docker · v0.4-ep04",
+          cmd: "MODEL_VERSION=1 uv run uvicorn telco_churn.api.app:app",
+          cue: "\"Bina MODEL_VERSION ke /ready 503 deta hai—koi silent stub fallback nahi, sirf safe JSON stdout logs!\""
+        },
+        5: {
+          title: "Zone 5 · CI / CT / CD & Cloud",
+          branch: "ep-05-cicd-cml · v0.5-ep05",
+          cmd: "git push → ci.yml (uv audit + Trivy) → release.yml",
+          cue: "\"PR par train.yml @champion ko touch nahi karta; release.yml exact GHCR SHA + MODEL_VERSION deploy karta hai.\""
+        },
+        6: {
+          title: "Zone 6 · 3-Tier Drift & CT Loop",
+          branch: "ep-06-drift-loop · v0.6-ep06",
+          cmd: "uv run python -m telco_churn.monitoring.simulate_drift --mode drift",
+          cue: "\"Deployment end nahi hota—data drift (0.30), pred drift, aur delayed Recall drop milke CT loop close karte hain!\""
+        }
+      };
+
+      const NODES = {
+        RAW: { title: "IBM Telco Raw CSV", file: "src/telco_churn/data/ingest.py", desc: "Downloads and verifies 7,043 x 21 IBM Telco Churn CSV. Sole DVC owner in dvc.yaml (no overlapping data/raw.dvc).", cam: "Camera cue: Highlight SHA-256 digest and single DVC ownership." },
+        CFG: { title: "params.yaml + Contracts", file: "params.yaml · configs/settings.py · contracts/features.py", desc: "Strict Pydantic v2 config (extra='forbid', no static 0.50 threshold) + canonical 9-feature contract shared across train & serve.", cam: "Camera cue: Show extra='forbid' rejecting a typo or hardcoded threshold." },
+        VAL: { title: "Split Pandera Gate", file: "src/telco_churn/data/validate.py · clean.py", desc: "--mode strict visibly catches 11 blank TotalCharges rows; --mode pipeline allows blanks only when tenure == 0; clean enforces 0 nulls.", cam: "Camera cue: Run --mode strict first to show the red failure table live!" },
+        EDA: { title: "Train-Only EDA Report", file: "src/telco_churn/data/eda.py", desc: "Generates interactive Plotly HTML + summary.json strictly from train.parquet (zero holdout leakage).", cam: "Camera cue: Open reports/eda/eda_report.html and point out the 73.46% class imbalance." },
+        DAG: { title: "DVC Stage DAG + Remote", file: "dvc.yaml · dvc.lock", desc: "Tracks exact data & param hashes so editing tuning.n_trials skips ingest, validate, clean, split, and eda.", cam: "Camera cue: Run dvc repro twice to show every stage skipped." },
+        SPLIT: { title: "Locked 80/20 Holdout Split", file: "src/telco_churn/data/split.py", desc: "Stratified 80/20 split locked immediately after clean (5,634 train / 1,409 test, both 26.54% churn).", cam: "Camera cue: Emphasize static snapshot vs temporal forecasting." },
+        FEAT: { title: "Leak-Free ColumnTransformer", file: "src/telco_churn/features/build_pipeline.py", desc: "Median impute + StandardScaler (3 numeric) and mode impute + OneHotEncoder (6 categorical), fit inside every CV fold.", cam: "Camera cue: Highlight remainder='drop' keeping SeniorCitizen out of model features." },
+        BASE: { title: "Dummy + LogReg Baselines", file: "src/telco_churn/models/train.py", desc: "DummyClassifier exposes the 73.46% accuracy trap (0% recall); balanced LogisticRegression sets a strong 0.6406 PR-AUC bar.", cam: "Camera cue: Compare Dummy 0% recall vs LightGBM 75.4% recall." },
+        OPT: { title: "Optuna LightGBM + OOF Policy", file: "src/telco_churn/models/tune.py · threshold.py", desc: "25 TPE trials on 5-fold CV tuning scale_pos_weight + OOF threshold meeting target_recall=0.65 & min_precision=0.45.", cam: "Camera cue: Show threshold_curve.png labeled as holdout diagnostic." },
+        MLF: { title: "MLflow Tracking + SHAP + Brier", file: "src/telco_churn/models/train.py · evaluate.py", desc: "Logs PR-AUC (0.6596), Brier score, calibration curve, global SHAP bar plot, slice audit, and reference.parquet.", cam: "Camera cue: Show SHAP top drivers + Contract/SeniorCitizen slice counts." },
+        GATE: { title: "Promotion Gate", file: "src/telco_churn/models/register.py", desc: "Checks min_pr_auc (0.63), min_recall (0.65), min_precision (0.45), and min_improvement (0.005) over current @champion.", cam: "Camera cue: Show failed candidate safely routed to @challenger." },
+        CHAMP: { title: "@champion Alias", file: "MLflow Model Registry · docs/MODEL_CARD.md", desc: "Resolved by release.yml into an immutable integer MODEL_VERSION before deployment.", cam: "Camera cue: Run --resolve-champion printing integer 1." },
+        CHAL: { title: "@challenger Alias", file: "MLflow Model Registry", desc: "Stores candidate versions that fail any promotion floor without touching production.", cam: "Camera cue: Show clean audit trail in MLflow Registry." },
+        UI: { title: "Streamlit 9-Field UI", file: "app/demo_ui.py (:8501)", desc: "Tab 1: All 9 fields (explicit TotalCharges estimate toggle) + Plotly risk gauge + local SHAP bars; Tab 2: Batch CSV scoring.", cam: "Camera cue: Toggle TotalCharges estimate vs manual input smoothly." },
+        API: { title: "FastAPI Service", file: "src/telco_churn/api/app.py · predictor.py (:8000)", desc: "No /train endpoint, no stub fallback: /ready returns 503 if MODEL_VERSION fails to load; bounded /predict/batch (10 MB / 5,000 rows).", cam: "Camera cue: Hit /ready without MODEL_VERSION (503) then with MODEL_VERSION=1 (200)." },
+        IMG: { title: "Multi-stage uv Dockerfiles", file: "docker/Dockerfile.api · Dockerfile.ui · docker-compose.yml", desc: "python:3.12-slim-bookworm + uv:0.11.6 builder -> patched non-root appuser runtime scanned by Trivy.", cam: "Camera cue: Show non-root appuser and clean Trivy scan." },
+        LOG: { title: "Safe Stdout JSON Logs", file: "src/telco_churn/api/logging.py", desc: "structlog emits request_id, model_version, churn_probability, risk_band, latency_ms to stdout (log_raw_features: false).", cam: "Camera cue: Show JSON log line with zero raw customer PII." },
+        CI: { title: "ci.yml (PR Quality + Security)", file: ".github/workflows/ci.yml", desc: "Runs ruff, mypy, uv audit, pytest (37 tests), Docker container smoke test, and Trivy CRITICAL/HIGH CVE scan.", cam: "Camera cue: Show green GitHub Actions CI run." },
+        CT: { title: "train.yml (CT + CML Report)", file: ".github/workflows/train.yml", desc: "Runs dvc repro train_eval on PRs (protecting @champion) and posts CML metric table, confusion matrix, and SHAP plot.", cam: "Camera cue: Scroll to the CML PR comment table." },
+        CD: { title: "release.yml (CD + Render)", file: ".github/workflows/release.yml · render.yaml", desc: "Resolves MODEL_VERSION, pushes GHCR SHA images, updates Render env + deploys exact SHA, verifies live /ready.", cam: "Camera cue: Explain one-click rollback via workflow_dispatch model_version input." },
+        SIM: { title: "Traffic + Delayed Labels", file: "src/telco_churn/monitoring/simulate_drift.py", desc: "Supports --mode clean, --mode covariate (4 input features shifted, labels intact), and --mode drift (synthetic concept drift).", cam: "Camera cue: Contrast covariate shift vs synthetic concept-drift demo." },
+        EV: { title: "Evidently 3-Tier Check", file: "src/telco_churn/monitoring/drift.py · performance.py", desc: "Tier 1: DataDriftPreset(drift_share=0.30) on 9 inputs; Tier 2: separate prediction drift; Tier 3: delayed-label Recall drop.", cam: "Camera cue: Open drift_report.html showing 4/9 = 44.44% > 30%." },
+        ALERT: { title: "Drift / Recall Drop Trigger", file: "src/telco_churn/monitoring/trigger_retrain.py", desc: "Persists history.jsonl and supports --create-issue (human review) or --dispatch (train.yml) to close the CT loop.", cam: "Camera cue: Highlight should_retrain: true closing the MLOps loop." }
+      };
+
+      const PACKET_SPECS = [
+        { id: "e-val-dag", color: "var(--z2)", speed: 0.24, phase: 0.0, zones: "1,2" },
+        { id: "e-feat-base", color: "var(--z3)", speed: 0.22, phase: 0.35, zones: "2,3" },
+        { id: "e-champ-api", color: "var(--z4)", speed: 0.28, phase: 0.15, zones: "3,4" },
+        { id: "e-cd-api", color: "var(--z5)", speed: 0.18, phase: 0.55, zones: "5,4" },
+        { id: "e-api-sim", color: "var(--z4)", speed: 0.11, phase: 0.0, zones: "4,6" },
+        { id: "e-api-sim", color: "var(--z4)", speed: 0.11, phase: 0.5, zones: "4,6" },
+        { id: "e-alert-ct", color: "var(--z6)", speed: 0.30, phase: 0.25, zones: "6,5" },
+        { id: "e-alert-ok", color: "var(--edge-cross)", speed: 0.12, phase: 0.7, zones: "6,4" },
+        { id: "e-ui-api", color: "var(--z4)", speed: 0.35, phase: 0.1, zones: "4" },
+        { id: "e-api-log", color: "var(--z4)", speed: 0.32, phase: 0.4, zones: "4" },
+        { id: "e-gate-champ", color: "var(--z4)", speed: 0.38, phase: 0.2, zones: "3" },
+        { id: "e-sim-ev", color: "var(--z6)", speed: 0.32, phase: 0.6, zones: "6" },
+        { id: "e-raw-val", color: "var(--z1)", speed: 0.30, phase: 0.0, zones: "1" },
+        { id: "e-cfg-val", color: "var(--z1)", speed: 0.30, phase: 0.5, zones: "1" },
+        { id: "e-dag-split", color: "var(--z2)", speed: 0.35, phase: 0.2, zones: "2" },
+        { id: "e-split-feat", color: "var(--z2)", speed: 0.35, phase: 0.7, zones: "2" },
+        { id: "e-ci-ct", color: "var(--z5)", speed: 0.32, phase: 0.1, zones: "5" },
+        { id: "e-ct-cd", color: "var(--z5)", speed: 0.32, phase: 0.6, zones: "5" }
+      ];
+
+      const SPEEDS = [0.5, 1, 2];
+      let speedIdx = 1, activeZone = 0;
+      let isPlaying = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let showPackets = true, showPresenter = false;
+      let tourTimer = null, tourTick = null, tourProgress = 0;
+
+      const body = document.body, root = document.documentElement;
+      const statusPill = document.getElementById("statusPill");
+      const obsBadge = document.getElementById("obsBadge");
+      const btnPlay = document.getElementById("btnPlay");
+      const btnSpeed = document.getElementById("btnSpeed");
+      const btnPackets = document.getElementById("btnPackets");
+      const btnPresenter = document.getElementById("btnPresenter");
+      const btnTour = document.getElementById("btnTour");
+      const btnTheme = document.getElementById("btnTheme");
+      const btnHud = document.getElementById("btnHud");
+      const btnReset = document.getElementById("btnReset");
+      const btnHelp = document.getElementById("btnHelp");
+      const helpModal = document.getElementById("helpModal");
+      const tourBar = document.getElementById("tourBar");
+      const presenterCard = document.getElementById("presenterCard");
+      const packetsLayer = document.getElementById("packets-layer");
+      const popover = document.getElementById("popover");
+
+      const store = {
+        get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+      };
+
+      function applyTheme(theme) {
+        const next = theme === "light" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        store.set("telco_arch_theme", next);
+        btnTheme.innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+      }
+
+      function setZone(zone, fromTour = false) {
+        if (!fromTour) stopTour();
+        const next = (zone === activeZone && zone !== 0) ? 0 : zone;
+        activeZone = next;
+
+        document.querySelectorAll(".zone-group").forEach((el) => {
+          const z = Number(el.dataset.zone);
+          el.classList.toggle("active", next !== 0 && z === next);
+          el.classList.toggle("dimmed", next !== 0 && z !== next);
+        });
+        document.querySelectorAll(".edge-group").forEach((el) => {
+          if (next === 0) el.classList.remove("dimmed");
+          else el.classList.toggle("dimmed", !(el.dataset.zones || "").split(",").map(Number).includes(next));
+        });
+        packets.forEach((p) => {
+          if (next === 0) p.el.style.opacity = showPackets ? "1" : "0";
+          else p.el.style.opacity = showPackets && p.zones.split(",").map(Number).includes(next) ? "1" : "0.08";
+        });
+        document.querySelectorAll(".chip").forEach((chip) => {
+          chip.classList.toggle("active", Number(chip.dataset.zone) === next);
+        });
+
+        if (next === 0) {
+          statusPill.textContent = "ALL ZONES";
+          obsBadge.textContent = "ALL ZONES · telco-churn-mlops";
+          presenterCard.classList.remove("visible");
+        } else {
+          const info = ZONES[next];
+          statusPill.textContent = `ZONE ${next} · ${info.branch.split(" ")[0]}`;
+          obsBadge.textContent = `ZONE ${next} · ${info.branch}`;
+          document.getElementById("presTitle").textContent = info.title;
+          document.getElementById("presBranch").textContent = info.branch;
+          document.getElementById("presCue").textContent = info.cue;
+          document.getElementById("presCmd").textContent = info.cmd;
+          if (showPresenter) presenterCard.classList.add("visible");
+        }
+      }
+
+      function togglePlay() {
+        isPlaying = !isPlaying;
+        body.classList.toggle("paused", !isPlaying);
+        btnPlay.innerHTML = isPlaying ? '⏸ Pause <kbd>Space</kbd>' : '▶ Play <kbd>Space</kbd>';
+      }
+      function cycleSpeed() {
+        speedIdx = (speedIdx + 1) % SPEEDS.length;
+        const s = SPEEDS[speedIdx];
+        btnSpeed.textContent = `${s}x`;
+        document.querySelectorAll(".edge-flow").forEach((el) => {
+          el.style.animationDuration = `${(el.classList.contains("slow") ? 2.1 : 1.4) / s}s`;
+        });
+      }
+      function togglePackets() { showPackets = !showPackets; btnPackets.classList.toggle("active", showPackets); setZone(activeZone, true); }
+      function togglePresenter() {
+        showPresenter = !showPresenter;
+        btnPresenter.classList.toggle("active", showPresenter);
+        if (showPresenter && activeZone !== 0) presenterCard.classList.add("visible");
+        else if (!showPresenter) presenterCard.classList.remove("visible");
+      }
+      function toggleHud() { body.classList.toggle("hud-hidden"); btnHud.classList.toggle("active", body.classList.contains("hud-hidden")); }
+      function stopTour() {
+        if (tourTimer) { clearInterval(tourTimer); tourTimer = null; }
+        if (tourTick) { clearInterval(tourTick); tourTick = null; }
+        tourProgress = 0; tourBar.style.width = "0%"; btnTour.classList.remove("active");
+      }
+      function toggleTour() {
+        if (tourTimer) { stopTour(); return; }
+        btnTour.classList.add("active");
+        let step = activeZone === 0 ? 1 : (activeZone % 6) + 1;
+        setZone(step, true); tourProgress = 0;
+        tourTick = setInterval(() => { tourProgress += 2; tourBar.style.width = `${Math.min(tourProgress, 100)}%`; }, 100);
+        tourTimer = setInterval(() => { step = (step % 6) + 1; tourProgress = 0; setZone(step, true); }, 5000);
+      }
+      function openNodePopover(nodeId) {
+        const info = NODES[nodeId]; if (!info) return;
+        document.getElementById("popTitle").textContent = info.title;
+        document.getElementById("popFile").textContent = info.file;
+        document.getElementById("popDesc").textContent = info.desc;
+        document.getElementById("popCam").textContent = info.cam;
+        popover.classList.add("open");
+      }
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const packets = PACKET_SPECS.map((spec) => {
+        const path = document.getElementById(spec.id);
+        const len = path ? path.getTotalLength() : 0;
+        const circle = document.createElementNS(svgNS, "circle");
+        circle.setAttribute("r", "4.2"); circle.setAttribute("fill", spec.color);
+        circle.setAttribute("filter", "url(#packet-glow)");
+        packetsLayer.appendChild(circle);
+        return { ...spec, path, len, el: circle, t: spec.phase };
+      });
+
+      let lastTime = performance.now();
+      function animatePackets(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
+        const speedMult = SPEEDS[speedIdx];
+        if (isPlaying && showPackets) {
+          for (const p of packets) {
+            if (!p.path || p.len <= 0) continue;
+            p.t = (p.t + dt * p.speed * speedMult) % 1;
+            const pt = p.path.getPointAtLength(p.t * p.len);
+            p.el.setAttribute("cx", pt.x.toFixed(2));
+            p.el.setAttribute("cy", pt.y.toFixed(2));
+          }
+        }
+        requestAnimationFrame(animatePackets);
+      }
+
+      btnPlay.addEventListener("click", togglePlay);
+      btnSpeed.addEventListener("click", cycleSpeed);
+      btnPackets.addEventListener("click", togglePackets);
+      btnPresenter.addEventListener("click", togglePresenter);
+      btnTour.addEventListener("click", toggleTour);
+      btnTheme.addEventListener("click", () => applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+      btnHud.addEventListener("click", toggleHud);
+      btnReset.addEventListener("click", () => { popover.classList.remove("open"); setZone(0); });
+      btnHelp.addEventListener("click", () => helpModal.classList.toggle("open"));
+      helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.classList.remove("open"); });
+      document.getElementById("popClose").addEventListener("click", () => popover.classList.remove("open"));
+      document.getElementById("bgReset").addEventListener("click", () => { popover.classList.remove("open"); setZone(0); });
+
+      document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => setZone(Number(c.dataset.zone))));
+      document.querySelectorAll(".zone-group").forEach((zg) => zg.addEventListener("click", (e) => { if (!e.target.closest(".node-group")) setZone(Number(zg.dataset.zone)); }));
+      document.querySelectorAll(".node-group").forEach((ng) => ng.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const z = Number(ng.dataset.zone);
+        if (activeZone !== z) setZone(z);
+        openNodePopover(ng.dataset.node);
+      }));
+
+      document.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+        const k = e.key;
+        if (k >= "1" && k <= "6") setZone(Number(k));
+        else if (k === "0" || k === "Escape") { helpModal.classList.remove("open"); popover.classList.remove("open"); setZone(0); }
+        else if (k === "ArrowRight") setZone(activeZone >= 6 ? 0 : activeZone + 1);
+        else if (k === "ArrowLeft") setZone(activeZone <= 0 ? 6 : activeZone - 1);
+        else if (k === " ") { e.preventDefault(); togglePlay(); }
+        else if (k === "d" || k === "D" || k === "l" || k === "L") applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+        else if (k === "h" || k === "H") toggleHud();
+        else if (k === "p" || k === "P") togglePackets();
+        else if (k === "i" || k === "I") togglePresenter();
+        else if (k === "t" || k === "T") toggleTour();
+        else if (k === "?") helpModal.classList.toggle("open");
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      applyTheme(params.get("theme") || store.get("telco_arch_theme") || "dark");
+      if (!isPlaying) { body.classList.add("paused"); btnPlay.innerHTML = '▶ Play <kbd>Space</kbd>'; }
+      if (params.get("hud") === "0") toggleHud();
+      const startZone = Number(params.get("zone"));
+      if (startZone >= 1 && startZone <= 6) setZone(startZone, true);
+
+      requestAnimationFrame(animatePackets);
+    })();
+  </script>
+</body>
+</html>

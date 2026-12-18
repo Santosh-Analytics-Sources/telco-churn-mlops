@@ -1,107 +1,202 @@
-# Episode 1 Video Script — Production MLOps Setup, Data Contracts, Split Pandera & Leak-Free EDA (`ep-01-setup-eda`)
+# Episode 1: Build an End-to-End MLOps Project | Setup, Data Ingestion, Validation & EDA
 
-- **Series:** End-to-End MLOps on Windows 11 (`telco-churn-mlops` v1.1)
-- **Target Duration:** ~25–28 minutes
-- **Language:** Natural Hinglish (conversational Hindi + clear English technical terms)
-- **Production Setup:** Windows 11, OBS Studio, DaVinci Resolve Free, Kreo Owl 4K Pro (Face / PiP), Hollyland Lark A1 Mic
-- **Repo:** `https://github.com/Santosh-Analytics-Sources/telco-churn-mlops`
-
----
-
-## Camera & Screen Cues Legend
-- `[FULL FACE]` — Kreo Owl 4K Pro full-screen (intro, transitions, quiz pauses, outro)
-- `[SCREEN + PIP]` — VS Code / PowerShell / Browser with face in bottom-right PiP
-- `[INTERACTIVE HTML]` — Open `youtube/ep-01-setup-eda/04_interactive_pipeline_visualizer.html` in Chrome (F11 fullscreen or zoomed 110%)
-- `[ON-SCREEN TEXT]` — Clean English callout added in DaVinci Resolve Free
+**Series:** End-to-End Telco Churn MLOps  
+**Channel:** Santosh Analytics  
+**Episode:** 01 – Setup, Contracts, Data Validation & EDA (`ep-01-setup-eda`)  
+**Target duration:** 30–35 minutes  
+**Language:** Hinglish (English technical terminology)  
+**Audience:** Data Analysts, Data Scientists, ML Engineers and aspiring MLOps Engineers  
+**Production Setup:** Windows 11 · OBS Studio · DaVinci Resolve Free · Kreo Owl 4K Pro · Hollyland Lark A1
 
 ---
 
-## 1. Hook, Introduction & Learning Objectives (00:00 – 03:30)
+# PART 1 – INTRODUCTION & HOOK (0:00–2:00)
 
-### [00:00 – 01:00] Hook — The Jupyter Notebook Trap
-`[FULL FACE]`
-`[ON-SCREEN TEXT: "Notebook ML != Production MLOps"]`
+[VISUAL: Show the final Streamlit application, FastAPI Swagger UI, MLflow dashboard, GitHub Actions green CI, and Evidently drift report. Quick transitions.]
 
-> **Narration:**
-> "Namaste dosto! Welcome to Santosh Analytics. Aaj hum start kar rahe hain ek **real-world, end-to-end MLOps crash course** — bilkul scratch se, aapke apne **Windows 11 laptop** par, bina kisi GPU ya mehenge cloud cluster ke!
->
-> Lekin shuru karne se pehle ek honest sawaal: Kitni baar aapne Kaggle se dataset download kiya, ek Jupyter Notebook mein `train_test_split` aur `XGBoost` chalaya, 85% accuracy aayi, aur socha — *'Bas, ML project complete!'*?
->
-> Real companies mein wahan se kaam **start** hota hai! Production mein raw data ke andar achanak blank spaces aa jaate hain, notebook ka code duplicate ho jaata hai, test set ka data EDA mein leak ho jaata hai, aur jab model deploy hota hai toh API crash kar jaati hai.
->
-> Is 6-episode series mein hum ek complete **Telco Customer Churn MLOps system** banayenge — data ingestion se lekar CI/CD, Docker, FastAPI, Streamlit aur live Drift Monitoring tak. Aur **Episode 1** mein hum woh foundation rakhenge jo 90% beginners skip kar dete hain!"
+**VOICEOVER:**
 
-### [01:00 – 03:30] Business Problem, Static Snapshot Caveat & Episode 1 Objectives
-`[INTERACTIVE HTML — Overview Tab]`
-`[ON-SCREEN TEXT: "IBM Telco Churn (~7,043 rows, 21 cols) | Static Snapshot Classification"]`
+Imagine karo aapne ek machine learning model develop kiya.
 
-> **Narration:**
-> "Pehle business problem samajhte hain. Telecom companies mein naya customer acquire karna bohot mehenga hota hai, lekin agar existing customer chhod ke chala jaye — jise hum **Churn** kehte hain — toh seedha revenue loss hota hai.
->
-> Hum use kar rahe hain **IBM Telco Customer Churn** dataset (~7,043 customers, 21 columns). Ek bohot important data-science honesty note yahin par: yeh dataset ek **static snapshot** hai, chronological time-series nahi. Iska matlab hum **held-out customers** par churn classification evaluate karenge. Real production mein agar aapko 'next month churn' forecast karna ho, toh aapko customer observation timestamps, feature windows, label maturity rules aur temporal train/test split chahiye hote hain. Yeh distinction interview mein aapko immediately stand out karwa dega!
->
-> Aaj ke Episode 1 ke **5 concrete learning objectives** hain:
-> 1. **Modern Python Packaging (`uv` + `src`-layout):** Fast, deterministic environment setup Windows 11 par.
-> 2. **Single Source of Truth (`params.yaml` + Pydantic v2):** Hardcoded magic numbers ko goodbye kehna.
-> 3. **Shared 9-Feature Contract (`contracts/features.py`):** Training aur serving mein exact same schema enforce karna.
-> 4. **Split Pandera Validation (Live Failure Demo!):** Real IBM dataset ke andar chupe hue 11 corrupt whitespace rows ko camera par pakadna!
-> 5. **Strict 80/20 Holdout Split + Train-Only EDA:** Zero data leakage guarantee ke saath interactive Plotly HTML report banana.
->
-> Chaliye seedha core concepts aur Windows 11 setup par chalte hain!"
+Model ki accuracy bhi achhi hai. Testing bhi complete ho gayi.
 
----
+Lekin ab problem ye hai:
 
-## 2. Core Concepts Explained Step by Step (03:30 – 07:30)
+- Model ko production mein kaise deploy karoge?
+- Agar training data change ho gaya toh?
+- Agar model ki performance degrade hone lagi toh?
+- Agar aapko previous model version restore karna hai toh?
+- Aur sabse important, aap ensure kaise karoge ki training aur production mein same preprocessing logic use ho raha hai?
 
-### [03:30 – 05:30] Why `uv`, `src`-Layout & `params.yaml` + Pydantic?
-`[INTERACTIVE HTML — Pipeline Architecture View]`
-`[ON-SCREEN TEXT: "uv = 10-100x faster pip + lockfile | src/ layout prevents import bugs"]`
+Ye sab problems solve karne ke liye humein sirf Machine Learning nahi, balki **MLOps** ki zaroorat hoti hai.
 
-> **Narration:**
-> "Teen cheezein jo ek amateur repo ko production repo se alag karti hain:
->
-> **Pehla: `uv` aur `uv.lock`.** Pehle log `pip install` aur `requirements.txt` use karte the, jismein 'mere laptop pe chal raha hai, CI mein fail ho gaya' waali problem aati thi. `uv` Rust mein bana hai, 10 se 100x fast hai, Python versions khud manage karta hai, aur `uv.lock` se har machine — aapka Windows laptop ho ya GitHub Actions ka Ubuntu runner — exact same package versions install karta hai.
->
-> **Doosra: `src`-layout (`src/telco_churn/`).** Jab aap code `src/` folder ke andar rakhte hain, toh Python accidentally local folder se incomplete modules import nahi karta — woh hamesha properly installed package hi test karta hai.
->
-> **Teesra: `params.yaml` + Pydantic v2 (`configs/settings.py`).** Saare hyperparameters, feature lists, split ratios, aur drift thresholds ek hi file `params.yaml` mein rehte hain. Aur humne Pydantic v2 mein `extra='forbid'` lagaya hai — matlab agar kisi ne `params.yaml` mein galti se typo kar diya ya hardcoded `classification_threshold: 0.50` daal diya, toh pipeline **start hone se pehle hi fail** ho jayegi!"
+Is six-part series mein hum scratch se ek complete **Telco Customer Churn MLOps** project build karenge.
 
-### [05:30 – 07:30] The Real-World `TotalCharges` Trap & Zero-Leakage Rule
-`[INTERACTIVE HTML — Click 'Pandera Trap Simulator' Tab]`
-`[ON-SCREEN TEXT: "Real Bug: 11 rows have TotalCharges == ' ' (whitespace)!"]`
+Aur ye sirf ek notebook-based machine learning project nahi hoga.
 
-> **Narration:**
-> "Ab dekhiye sabse mazedaar concept. IBM Telco dataset mein 11 aise naye customers hain jinka `tenure == 0` hai aur unke `TotalCharges` column mein number ki jagah ek **blank space `" "`** pada hua hai!
->
-> Agar aap blind `pandas.read_csv()` chalayenge, toh `TotalCharges` silent tarike se `object` (string) ban jayega. Isliye hum **Split Pandera Validation** use karte hain:
-> - **Strict Mode (`--mode strict`):** Yeh raw CSV par strict numeric check chalata hai aur turant un 11 rows ko pakad kar FAIL karta hai — taaki aapko dikhe data quality gate kaise kaam karta hai.
-> - **Pipeline Mode (`--mode pipeline`):** Yeh business rule enforce karta hai — blank `TotalCharges` **sirf tab allowed hai jab `tenure == 0`** ho! Agar `tenure > 0` aur `TotalCharges` blank ho, ya negative charge ho, ya duplicate `customerID` ho, toh pipeline turant ruk jaati hai!
-> - **Clean Stage (`clean.py`):** Yeh sirf `tenure == 0` waale blanks ko `0.0` set karta hai, `customerID` drop karta hai, aur phir ek **post-clean strict Pandera gate** chalata hai — **zero nulls allowed**!
->
-> Aur cleaning ke **turant baad**, EDA karne se bhi pehle, hum **80/20 stratified split** karke 20% `test.parquet` ko lock kar dete hain. Humari EDA report **sirf 80% `train.parquet`** par banti hai — zero data leakage!"
+Hum data ingestion se lekar data validation, model training, experiment tracking, API development, Docker, CI/CD, cloud deployment aur 3-tier monitoring tak complete lifecycle implement karenge.
+
+Aur best part?
+
+Humara entire project aapke **Windows 11 laptop CPU** par run kar sakta hai. GPU ki requirement nahi hai.
+
+[VISUAL: Display project title]
+
+**End-to-End Telco Churn MLOps – Let's build it!**
 
 ---
 
-## 3. Windows 11 Installation & Hands-On Setup (07:30 – 11:00)
+# PART 2 – BUSINESS PROBLEM (2:00–4:00)
 
-### [07:30 – 09:30] Installing `uv` & Cloning the Repo on Windows 11
-`[SCREEN + PIP — Windows Terminal (PowerShell)]`
-`[ON-SCREEN TEXT: "Windows 11 PowerShell Setup (No GPU needed!)"]`
+[CAMERA: Full face camera (Kreo Owl 4K Pro)]
 
-> **Narration:**
-> "Chaliye ab hands-on karte hain! Windows 11 par PowerShell open kijiye. Sabse pehle verify kijiye ki Git aur `uv` installed hain. Agar `uv` installed nahi hai, toh yeh ek single official PowerShell command chalaiye:"
+Sabse pehle samajhte hain ki hum solve kya kar rahe hain.
+
+Suppose karo ek telecom company hai jiske paas thousands of customers hain.
+
+Kuch customers company ki services continue karte hain, aur kuch customers apna subscription cancel kar dete hain.
+
+Is process ko hum **Customer Churn** kehte hain.
+
+Ab company ke liye problem ye hai ki customers ke churn hone ke baad action lena generally late ho jaata hai.
+
+Company chahti hai ki available customer information ke basis par identify kiya ja sake ki kaunse customers churned category mein hain aur kaunse customers retain hue hain.
+
+For example, ek customer ke paas:
+- Month-to-month contract hai.
+- Monthly charges high hain.
+- Fiber optic internet active hai, bina OnlineSecurity aur TechSupport ke.
+- Tenure relatively low hai.
+
+Humara machine learning model available customer attributes ke basis par churn risk scores generate karega.
+
+[VISUAL: Show two customer cards]
+
+**Customer A (Low Risk):**
+- Two-year contract
+- High tenure (60 months)
+- Lower monthly charges ($45)
+
+**Customer B (High Risk):**
+- Month-to-month contract
+- Low tenure (3 months)
+- Higher monthly charges ($89.50)
+
+Important honesty note: Hum **IBM Telco Customer Churn** dataset ka **static historical snapshot** (~7,043 rows) use kar rahe hain.
+
+Isliye hum is project ko chronological "next-month forecasting" system claim nahi karenge. Hum historical customer attributes ke basis par held-out churn classification build kar rahe hain. Genuine future forecasting ke liye observation timestamps, feature windows aur temporal splits chahiye hote hain.
+
+**Our objective is to build a reproducible and production-oriented machine learning system, not just achieve a high accuracy score.**
+
+---
+
+# PART 3 – WHAT ARE WE BUILDING? (4:00–7:00)
+
+[SCREEN: Open `youtube/ep-01-setup-eda/04_interactive_architecture_diagram.html` in Chrome full screen (press `H` for clean OBS mode, then step through keys `1` to `6`)]
+
+Ab ek baar complete architecture dekh lete hain.
+
+Is diagram mein humne poore MLOps lifecycle ko **six zones** mein divide kiya hai — har zone mein uske exact tools aur logos dikh rahe hain!
+
+### Zone 1 – Foundations, Config & Data Quality (`ep-01-setup-eda`)
+[PRESS `1`]
+Yahan hum:
+- IBM Telco dataset ingest karenge (sole DVC owner).
+- Split Pandera data validation perform karenge.
+- Data cleaning aur post-clean strict gate run karenge.
+- Locked 80/20 split aur train-only EDA generate karenge.
+
+Tools: **Python, uv, Pydantic, Pandera, Plotly**
+
+### Zone 2 – DVC Pipeline & Features (`ep-02-dvc-features`)
+[PRESS `2`]
+Is stage mein hum:
+- DVC DAG (`dvc.yaml` + `dvc.lock`) se pipeline caching implement karenge.
+- `ColumnTransformer` feature pipeline build karenge jo strictly CV folds ke andar fit hoga.
+
+Tools: **DVC, DagsHub, Scikit-learn, Parquet**
+
+### Zone 3 – Tuning, MLflow & Registry (`ep-03-optuna-mlflow`)
+[PRESS `3`]
+Is stage mein hum:
+- `DummyClassifier` (~73.5% accuracy trap) → `LogisticRegression` → Optuna-tuned `LightGBM` compare karenge.
+- Out-of-fold (OOF) threshold policy, Brier calibration, SHAP explainability, aur MLflow `@champion` / `@challenger` promotion gate implement karenge.
+
+Tools: **Optuna, LightGBM, SHAP, MLflow**
+
+### Zone 4 – Serving, UI & Docker (`ep-04-fastapi-docker`)
+[PRESS `4`]
+Trained `@champion` model ko immutable integer `MODEL_VERSION` ke saath serve karenge — bina kisi silent stub fallback ke!
+
+Tools: **FastAPI, Streamlit, Docker, Structlog**
+
+### Zone 5 – CI / CT / CD Automation (`ep-05-cicd-cml`)
+[PRESS `5`]
+Automated quality checks (`ruff`, `mypy`, `uv audit`, `pytest`, Trivy), Continuous Training with CML PR reports, aur GHCR SHA deployment to Render!
+
+Tools: **GitHub Actions, CML, Trivy, GHCR, Render**
+
+### Zone 6 – 3-Tier Drift & Retrain Loop (`ep-06-drift-loop`)
+[PRESS `6`]
+Input data drift (`drift_share=0.30`), separate prediction drift, delayed-label Recall drop monitoring, aur governed GitHub Issue / CT trigger!
+
+Tools: **Evidently AI, Python, GitHub Issues**
+
+[PRESS `0` to zoom back out to All Zones]
+
+Toh ye hai humara complete MLOps ecosystem.
+
+Aaj ke **Episode 1** mein hum **Zone 1** complete karenge!
+
+---
+
+# PART 4 – TECHNOLOGY STACK & WHY WE USE IT (7:00–9:00)
+
+[SCREEN: Keep Architecture Diagram on Zone 1 (`1`) or show Tool Logos]
+
+Ab ek important question.
+
+Hum itne saare tools kyun use kar rahe hain? Kya sirf Python aur Scikit-learn se project complete nahi ho sakta?
+
+Bilkul ho sakta hai. Lekin humara objective sirf model banana nahi hai — hum **production-oriented ML engineering** seekhna chahte hain.
+
+Har tool ki ek single clear responsibility hai:
+
+- **uv:** Ultra-fast Python dependency & lockfile management (`uv.lock`).
+- **Pydantic v2:** Strict configuration aur 9-feature serving contract validation.
+- **Pandera:** Pandas DataFrame schema aur business-rule validation.
+- **DVC:** Data aur ML pipeline stages ko version aur cache karne ke liye.
+- **MLflow:** Experiments, metrics, SHAP plots aur `@champion` registry ke liye.
+- **FastAPI + Streamlit:** Typed inference API aur interactive 9-field risk UI ke liye.
+- **Docker + GitHub Actions:** Reproducible containers aur CI/CT/CD automation ke liye.
+- **Evidently AI:** 3-tier data, prediction aur delayed-label drift monitoring ke liye.
+
+Aur hum unnecessary complexity add nahi kar rahe — is v1.1 project mein **Kubernetes, Prometheus/Grafana, ya MongoDB** nahi hai, taaki aap apne Windows laptop par poora system samajh aur chala sakein.
+
+---
+
+# PART 5 – WINDOWS 11 ENVIRONMENT SETUP (9:00–12:00)
+
+[SCREEN: Open Windows Terminal (PowerShell) with PiP face in bottom-right]
+
+Chaliye ab practically Windows 11 par project setup karte hain.
+
+Prerequisites: **Git** aur **uv** (uv khud Python 3.12 manage kar leta hai!).
+
+Agar aapke system mein `uv` installed nahi hai, toh PowerShell mein ye single official command run kijiye:
 
 ```powershell
-# 1. Install uv on Windows 11 (if not installed)
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
 
-# 2. Restart terminal, then verify uv and git
+Terminal restart karke verify kijiye:
+
+```powershell
 uv --version
 git --version
 ```
 
-> **Narration:**
-> "Ab repository clone kijiye aur `uv sync` chalaiye. Dekhiye `uv` kitni speed se Python 3.12 aur saare locked packages `.venv` ke andar install karta hai:"
+Ab repository clone karte hain aur `uv sync` chalate hain:
 
 ```powershell
 git clone https://github.com/Santosh-Analytics-Sources/telco-churn-mlops.git
@@ -109,102 +204,170 @@ cd telco-churn-mlops
 uv sync
 ```
 
-### [09:30 – 11:00] Repo Walkthrough in VS Code
-`[SCREEN + PIP — VS Code Explorer]`
-`[ON-SCREEN TEXT: "Key Files: params.yaml | configs/settings.py | src/telco_churn/contracts/features.py"]`
+Yahan `uv.lock` file sabse important hai. Ye ensure karti hai ki Windows 11 laptop ho ya GitHub Actions ka Ubuntu runner, exact same dependency versions install hon.
 
-> **Narration:**
-> "VS Code mein folder structure dekhiye — kitna clean aur modular hai:
-> - `pyproject.toml` aur `uv.lock` — packaging, `ruff`, `mypy`, `pytest` config.
-> - `params.yaml` — single source of truth. Notice kijiye: koi static threshold hardcoded nahi hai; OOF policy (`target_recall: 0.65`, `min_precision: 0.45`) defined hai.
-> - `configs/settings.py` — Pydantic v2 validator jo `params.yaml` aur `.env` dono ko type-safe banata hai.
-> - `src/telco_churn/contracts/features.py` — humare exact **9 features** (3 numeric: `tenure`, `MonthlyCharges`, `TotalCharges`; 6 categorical: `Contract`, `InternetService`, `OnlineSecurity`, `TechSupport`, `PaymentMethod`, `PaperlessBilling`). Yahi contract training, FastAPI aur Streamlit teeno share karte hain!
-> - Ek quick note `TotalCharges` ke baare mein: dataset mein `TotalCharges` actual historical billing hai — `tenure * MonthlyCharges` sirf ek approximation hai jo baad mein UI mein clearly labeled optional estimate ke roop mein dikhegi."
+Ek baar verify karte hain:
+
+```powershell
+uv run python --version
+```
+
+*(Note: Agar aapke paas `just` installed hai toh `just --list` se saare shortcuts dikhenge; bina `just` ke bhi har `uv run ...` command directly chalti hai!)*
 
 ---
 
-## 4. Real-World Hands-On Demo — Running Episode 1 End-to-End (11:00 – 19:00)
+# PART 6 – PROJECT STRUCTURE (12:00–14:00)
 
-### [11:00 – 12:30] Step 1: Ingest Raw IBM Telco CSV (Sole DVC Owner)
-`[SCREEN + PIP — PowerShell]`
-`[ON-SCREEN TEXT: "Step 1: Ingest -> data/raw/telco_churn.csv (7,043 rows x 21 cols)"]`
+[SCREEN: Expand VS Code Explorer at 125% zoom]
 
-> **Narration:**
-> "Chaliye step by step Episode 1 pipeline chalate hain! Sabse pehle raw data ingest karte hain:"
+Ab clean `src`-layout project structure dekhte hain:
+
+- **`configs/settings.py`** — Strict Pydantic v2 config & environment validator.
+- **`src/telco_churn/`** — Main Python package:
+  - `contracts/` — Canonical 9-feature & prediction schemas.
+  - `data/` — `ingest.py`, `validate.py`, `clean.py`, `split.py`, `eda.py`.
+  - `features/` — `ColumnTransformer` builder (Episode 2).
+  - `models/` — Optuna tuning, OOF threshold, SHAP, MLflow register (Episode 3).
+  - `api/` — FastAPI + safe JSON stdout logging (Episode 4).
+  - `monitoring/` — 3-tier Evidently drift + CT trigger (Episode 6).
+- **`app/demo_ui.py`** — Streamlit 9-field Risk Gauge & Batch CSV UI.
+- **`tests/`** — Unit, contract, and integration tests.
+- **`docs/`** — `ARCHITECTURE.md`, `MODEL_CARD.md`, `RUNBOOK.md`, `DEMO_SCRIPT.md`.
+- **`.github/workflows/`** — `ci.yml`, `train.yml`, `release.yml`.
+- **Root files:** `pyproject.toml`, `uv.lock`, `params.yaml`, `dvc.yaml`, `render.yaml`, `justfile`.
+
+Ek golden rule: Reusable logic hamesha `src/` modules mein rahega, notebooks mein tightly coupled nahi.
+
+---
+
+# PART 7 – CONFIGURATION & 9-FEATURE CONTRACTS (14:00–18:00)
+
+[SCREEN: Open `params.yaml`, then `configs/settings.py`, then `src/telco_churn/contracts/features.py`]
+
+Suppose karo kal humein Optuna trials 25 se 50 karne hain ya `drift_share_threshold` adjust karna hai. Kya humein Python code edit karna chahiye? **Nahi!**
+
+Isliye saare configurable parameters **`params.yaml`** mein hain. Notice kijiye: humne koi static `classification_threshold: 0.50` hardcode nahi kiya — balki **OOF threshold policy** (`target_recall: 0.65`, `min_precision: 0.45`) define ki hai.
+
+Ab **`configs/settings.py`** dekhiye. Yahan `_StrictModel` mein `extra="forbid"` laga hai. Agar koi developer `params.yaml` mein typo kar de ya galti se `classification_threshold: 0.50` daal de, toh Pydantic immediately `ValidationError` raise karke pipeline rok dega!
+
+Ab **`src/telco_churn/contracts/features.py`** dekhiye — humara **Canonical 9-Feature Contract**:
+- **Numeric (3):** `tenure`, `MonthlyCharges`, `TotalCharges`
+- **Categorical (6):** `Contract`, `InternetService`, `OnlineSecurity`, `TechSupport`, `PaymentMethod`, `PaperlessBilling`
+
+Training, FastAPI aur Streamlit teeno isi exact contract ko share karte hain — zero train-serve skew!
+
+---
+
+# PART 8 – DATA INGESTION (18:00–21:00)
+
+[SCREEN: PowerShell terminal]
+
+Ab IBM Telco Customer Churn dataset ingest karte hain:
 
 ```powershell
 uv run python -m telco_churn.data.ingest
 ```
 
-> **Narration:**
-> "Output dekhiye:
-> `[ingest] Saved data\raw\telco_churn.csv (7,043 rows x 21 cols, sha256=16320c9c1ec7)`
-> Notice kijiye isne download karke required columns verify kiye, atomic write kiya, aur SHA-256 hash print kar diya. Aur DVC mein bhi `ingest` stage hi `data/raw/telco_churn.csv` ka sole owner hai — koi duplicate `data/raw.dvc` file nahi!"
+Verified output:
+```text
+[ingest] Saved data\raw\telco_churn.csv (7,043 rows x 21 cols, sha256=16320c9c1ec7)
+```
 
-### [12:30 – 14:30] Step 2: Live Camera Demo — Strict Pandera Catches the Whitespace Bug!
-`[SCREEN + PIP — PowerShell]`
-`[ON-SCREEN TEXT: "CAMERA DEMO: Strict Pandera catches real blank TotalCharges rows!"]`
+Notice kijiye:
+1. Required columns verify hone ke baad hi atomic write hota hai.
+2. `dvc.yaml` mein `ingest` stage hi `data/raw/telco_churn.csv` ka **sole DVC owner** hai — koi overlapping `data/raw.dvc` nahi!
 
-> **Narration:**
-> "Ab aata hai Episode 1 ka best moment! Hum raw CSV par **strict mode** validation chalate hain:"
+Ab raw dataset ko directly model mein nahi bhejenge — pehle aata hai **Pandera Validation**!
+
+---
+
+# PART 9 – SPLIT PANDERA DATA VALIDATION (21:00–25:00)
+
+[SCREEN: PowerShell terminal — Zoom into error output!]
+
+Sabse pehle hum raw CSV par **strict mode** chalate hain:
 
 ```powershell
 uv run python -m telco_churn.data.validate --mode strict
 ```
 
-> **Narration:**
-> "BOOM! Dekhiye screen par:
-> `[validate:strict] FAILED on data\raw\telco_churn.csv!`
-> `TotalCharges | coerce_dtype('float64')` — 23 failure cases!
-> Yeh koi fake synthetic error nahi hai — yeh real IBM dataset ka actual whitespace bug hai! Bina Pandera ke yeh silently aapke pipeline mein ghus jaata.
->
-> Ab chaliye **pipeline mode** chalate hain, jo business rule check karta hai: blank `TotalCharges` sirf `tenure == 0` par allowed hai:"
+**BOOM! Dekhiye screen par:**
+```text
+[validate:strict] FAILED on data\raw\telco_churn.csv!
+      column                   check failure_case
+TotalCharges coerce_dtype('float64')
+...
+[validate:strict] Total failure cases: 23
+```
+
+Real IBM dataset ke andar **11 rows** aisi hain jahan `tenure == 0` hai aur `TotalCharges` mein number ke bajaye **blank whitespace `" "`** pada hua hai!
+
+Important difference: `""`, `" "`, `None`, aur `NaN` same nahi hote. Agar aap sirf `.isna()` check karte, toh ye whitespace bug silently slip ho jaata!
+
+Ab chaliye **pipeline mode** run karte hain, jo controlled business rule enforce karta hai: blank `TotalCharges` **sirf tab allowed hai jab `tenure == 0`** ho — agar `tenure > 0` par blank ho, negative charge ho, ya duplicate `customerID` ho, toh pipeline turant fail hogi!
 
 ```powershell
 uv run python -m telco_churn.data.validate --mode pipeline
 ```
 
-> **Narration:**
-> "`[validate:pipeline] PASSED (7,043 rows validated cleanly).`
-> Kitna clean! Agar kisi row mein `tenure > 0` hota aur `TotalCharges` blank hota, ya duplicate `customerID` hota, toh pipeline mode bhi usko pakad kar rok deta."
+Output:
+```text
+[validate:pipeline] PASSED (7,043 rows validated cleanly).
+```
 
-### [14:30 – 17:00] Step 3: Clean (Post-Clean Strict Gate) → Locked 80/20 Split → Train-Only EDA
-`[SCREEN + PIP — PowerShell + Browser for eda_report.html]`
-`[ON-SCREEN TEXT: "Clean (0 nulls) -> Locked 80/20 Split -> Train-Only Plotly EDA"]`
+---
 
-> **Narration:**
-> "Ab chalate hain `clean`, `split`, aur `eda` stages:"
+# PART 10 – DATA CLEANING & LOCKED 80/20 SPLIT (25:00–29:00)
+
+[SCREEN: PowerShell terminal + open `src/telco_churn/data/clean.py` and `split.py`]
+
+Ab `clean` stage run karte hain:
 
 ```powershell
 uv run python -m telco_churn.data.clean
-uv run python -m telco_churn.data.split
-uv run python -m telco_churn.data.eda
 ```
 
-> **Narration:**
-> "Har ek output ko dhyan se padhiye:
-> 1. `[clean] Saved data\processed\telco_clean.parquet (7,043 rows x 11 cols, churn_rate=26.54%, nulls=0)` — `customerID` drop ho gaya, 11 zero-tenure blanks safely `0.0` ban gaye, aur strict post-clean Pandera check pass hua with **0 nulls**!
-> 2. `[split] Train: 5,634 rows (churn=26.54%) | Test (LOCKED holdout): 1,409 rows (churn=26.54%)` — Dono splits mein exact **26.54% churn rate**! Aur `test.parquet` ab locked hai.
-> 3. `[eda] Wrote reports\eda\eda_report.html and reports\eda\summary.json (train rows=5,634)`
->
-> Chaliye `reports\eda\eda_report.html` ko browser mein open karte hain!"
+Output:
+```text
+[clean] Saved data\processed\telco_clean.parquet (7,043 rows x 11 cols, churn_rate=26.54%, nulls=0)
+```
+
+Yahan `clean.py` ne:
+1. Sirf `tenure == 0` waale blank `TotalCharges` ko `0.0` coerce kiya — baaki sab customers ke **actual historical `TotalCharges`** preserve kiye (hum blindly `tenure × MonthlyCharges` se overwrite nahi karte!).
+2. `customerID` drop kiya, `Churn` ko `0/1` encode kiya, aur **post-clean strict Pandera gate** pass kiya (`nulls=0`).
+
+Ab turant **80/20 stratified holdout split** lock karte hain — EDA se bhi pehle:
 
 ```powershell
+uv run python -m telco_churn.data.split
+```
+
+Output:
+```text
+[split] Train: 5,634 rows (churn=26.54%) | Test (LOCKED holdout): 1,409 rows (churn=26.54%)
+```
+
+Dono splits mein exact **26.54% churn rate** preserved hai, aur `test.parquet` ab untouched locked holdout hai — **zero data leakage**!
+
+---
+
+# PART 11 – TRAIN-ONLY EDA & QUALITY GATES (29:00–33:00)
+
+[SCREEN: PowerShell + Chrome showing `reports/eda/eda_report.html`]
+
+Ab reproducible Plotly EDA report generate karte hain — **strictly `train.parquet` par**:
+
+```powershell
+uv run python -m telco_churn.data.eda
 Start-Process reports\eda\eda_report.html
 ```
 
-> **Narration:**
-> "Look at that interactive Plotly dashboard!
-> - **Chart 1 (Class Balance):** 73.46% customers 'No Churn' hain aur sirf 26.54% 'Churn' hain — matlab agar ek dumb model sabko 'No Churn' bol de, toh bhi **73.46% accuracy** aa jayegi! Episode 3 mein hum is accuracy trap ko live expose karenge.
-> - **Chart 2 (Contract vs Churn):** Month-to-month customers ka churn rate sabse zyada (~42%+) hai, jabki Two-year contracts mein bohot kam (~3%).
-> - **Chart 3 & 4 (Tenure & MonthlyCharges):** Naye customers (low tenure) aur high MonthlyCharges waale customers sabse zyada churn kar rahe hain!"
+Browser mein 3 key insights dekhiye:
+1. **Target Class Balance:** 73.46% Stay vs 26.54% Churn — yahi woh **~73% Accuracy Trap** hai jise hum Episode 3 mein live expose karenge!
+2. **Contract vs Churn:** Month-to-month contracts mein churn sabse zyada hai (~42%+), Two-year contracts mein bohot kam.
+3. **Tenure & MonthlyCharges:** Low tenure aur high MonthlyCharges waale customers high-risk cluster mein hain.
 
-### [17:00 – 19:00] Step 4: Engineering Quality Gates (`ruff`, `mypy`, `pytest`)
-`[SCREEN + PIP — PowerShell]`
-`[ON-SCREEN TEXT: "Quality Gates: ruff (lint/format) + mypy (types) + pytest (contracts)"]`
-
-> **Narration:**
-> "Production MLOps mein 'chal gaya' kaafi nahi hota — hum automated tests aur static checks chalate hain:"
+Finally, hum apne automated quality gates verify karte hain:
 
 ```powershell
 uv run ruff check .
@@ -213,92 +376,36 @@ uv run mypy src configs
 uv run pytest tests/unit/test_config.py tests/unit/test_validation_and_clean.py tests/contract/test_feature_contract.py
 ```
 
-> **Narration:**
-> "Sab green! Humare unit tests literally prove karte hain ki:
-> - `params.yaml` mein hardcoded `classification_threshold` reject hota hai,
-> - Strict Pandera blank `TotalCharges` pakadta hai aur pipeline mode `tenure > 0` blank ko reject karta hai,
-> - `contracts/features.py` aur `params.yaml` exact 9 features par 100% synced hain!"
+Sab green!
 
 ---
 
-## 5. Common Mistakes & Windows 11 Troubleshooting (19:00 – 21:00)
+# PART 12 – EPISODE RECAP & QUICK QUIZ (33:00–34:00)
 
-`[FULL FACE -> SCREEN + PIP]`
-`[ON-SCREEN TEXT: "Top 4 Beginner Mistakes on Windows 11"]`
+[CAMERA: Full face camera]
 
-> **Narration:**
-> "Chaar common mistakes jo beginners Windows 11 par karte hain:
-> 1. **PowerShell mein `&&` use karna:** Windows PowerShell 5.1 mein `&&` kaam nahi karta — commands ko alag line par chalaiye ya `;` use kijiye.
-> 2. **PowerShell ExecutionPolicy error jab `uv` install karte hain:** Hamesha `-ExecutionPolicy ByPass` flag use kijiye jo maine command mein diya hai.
-> 3. **EDA pure dataset par chala dena (Data Leakage):** Hamesha split pehle kijiye, EDA sirf `train.parquet` par!
-> 4. **Blindly `TotalCharges = tenure * MonthlyCharges` maan lena:** Yaad rakhiye, training mein actual historical `TotalCharges` use hota hai; multiplication sirf ek fallback estimate hai jab billing history available na ho."
+Toh aaj humne Zone 1 complete kiya:
+- `uv` + `src`-layout deterministic setup Windows 11 par,
+- `params.yaml` + strict Pydantic v2 config & 9-feature contract,
+- IBM Telco CSV ingestion (sole DVC owner),
+- Split Pandera validation (11 real whitespace rows live caught!),
+- Clean zero-null Parquet + locked 80/20 stratified split + train-only Plotly EDA!
 
----
-
-## 6. Quick Knowledge Check — 5 Interactive Quizzes (21:00 – 23:30)
-
-`[FULL FACE + ON-SCREEN QUIZ CARDS]`
-
-> **Narration:**
-> "Video pause karke comment section mein apna score zaroor likhiyega! 5 quick questions:
->
-> **Quiz 1:** IBM Telco dataset ke raw CSV mein `TotalCharges` column string kyun ban jaata hai?
-> - A) Currency symbol `$` ki wajah se
-> - B) 11 `tenure == 0` rows mein whitespace `" "` ki wajah se
-> - C) Negative values ki wajah se
-> *(Pause 3s)* **Correct Answer: B!** Un 11 rows mein blank space `" "` hota hai, jise humara `--mode strict` Pandera check pakadta hai.
->
-> **Quiz 2:** Humne `eda.py` ko `telco_clean.parquet` ke bajaye `train.parquet` par kyun chalaya?
-> - A) File chhoti hoti hai isliye
-> - B) Holdout test set se data leakage rokne ke liye
-> - C) Plotly 5,000 rows se zyada plot nahi kar sakta
-> *(Pause 3s)* **Correct Answer: B!** Test set ko modeling aur EDA decisions se bilkul untouched rakhna chahiye.
->
-> **Quiz 3:** Agar koi developer `params.yaml` mein `classification_threshold: 0.50` add kar de, toh `configs/settings.py` kya karega?
-> - A) Silently ignore karega
-> - B) Pydantic `ValidationError` raise karega (`extra='forbid'`)
-> - C) Automatically delete kar dega
-> *(Pause 3s)* **Correct Answer: B!** Strict Pydantic schema typos aur unauthorized static thresholds ko immediately block karta hai.
->
-> **Quiz 4:** Humare dataset mein ~26.5% churn rate hai. Agar koi model sabko 'No Churn' predict kare, toh uski Accuracy kitni hogi?
-> - A) ~26.5%
-> - B) ~50.0%
-> - C) ~73.5% (with 0% Churn Recall!)
-> *(Pause 3s)* **Correct Answer: C!** Yahi famous **Accuracy Trap** hai — isliye Episode 3 mein hum PR-AUC aur Recall use karenge.
->
-> **Quiz 5:** `ingest` stage `dvc.yaml` mein `data/raw/telco_churn.csv` own karta hai. Kya humein `dvc add data/raw/telco_churn.csv` bhi chalana chahiye?
-> - A) Haan, double safety ke liye
-> - B) Nahi! DVC overlapping outputs (`data/raw.dvc` vs `dvc.yaml`) par error deta hai
-> *(Pause 3s)* **Correct Answer: B!** Single owner rule — sirf `ingest` stage hi raw CSV own karega!"
+**Quick Comment Quiz:** Agar koi `params.yaml` mein galti se `classification_threshold: 0.50` daal de, toh kya hoga? Comment mein answer likhiye! *(Full 5-question quiz + answers repo ke `youtube/ep-01-setup-eda/03_ASSIGNMENTS_AND_SOLUTIONS.md` mein hain.)*
 
 ---
 
-## 7. Practical Assignments (23:30 – 24:45)
+# PART 13 – ASSIGNMENT & NEXT EPISODE (34:00–35:00)
 
-`[SCREEN + PIP — Show youtube/ep-01-setup-eda/03_ASSIGNMENTS_AND_SOLUTIONS.md]`
-`[ON-SCREEN TEXT: "3 Hands-On Challenges (Hints + Solutions in Repo!)"]`
+[CAMERA: Full face camera]
 
-> **Narration:**
-> "Sirf video dekhne se MLOps nahi aati — khud code karke aati hai! Repo ke `youtube/ep-01-setup-eda/03_ASSIGNMENTS_AND_SOLUTIONS.md` mein maine **3 hands-on assignments** rakhe hain hints aur separate solutions ke saath:
-> 1. **Challenge 1 (Pandera Trap Test):** Ek unit test likhiye jo prove kare ki negative `MonthlyCharges = -10.0` pipeline validation ko fail karta hai.
-> 2. **Challenge 2 (EDA Insight):** `eda.py` mein `PaperlessBilling` ke hisaab se churn rate add kijiye aur check kijiye ki paperless customers zyada churn karte hain ya kam.
-> 3. **Challenge 3 (Contract Guard):** `CustomerFeatures` Pydantic model mein invalid `PaymentMethod: "Bitcoin"` pass karke verify kijiye ki `ValidationError` aata hai."
+Aapke liye 3 hands-on assignments (`youtube/ep-01-setup-eda/03_ASSIGNMENTS_AND_SOLUTIONS.md` mein hints + solutions ke saath):
+1. Negative `MonthlyCharges = -10.0` ke liye Pandera unit test likhiye.
+2. `eda.py` mein `PaperlessBilling` ka churn breakdown add karke analyze kijiye.
+3. `CustomerFeatures` mein invalid `PaymentMethod="Bitcoin"` test kijiye.
 
----
+**Next Episode (Episode 2 – `ep-02-dvc-features`):** Hum complete **DVC DAG** build karenge aur live dekhenge ki kaise `dvc repro` unchanged stages skip karta hai aur `tuning.n_trials` change karne par data validation dobara run nahi hoti — plus leak-free `ColumnTransformer`!
 
-## 8. Summary & Episode 2 Teaser (24:45 – 26:30)
+Video ko **Like** kijiye, **Santosh Analytics** ko subscribe kijiye, aur milte hain Episode 2 mein.
 
-`[FULL FACE]`
-`[ON-SCREEN TEXT: "Next: Episode 2 — DVC DAG Caching & Leak-Free ColumnTransformer"]`
-
-> **Narration:**
-> "Toh chaliye recap karte hain aaj humne kya build kiya:
-> - `uv` + `src`-layout ke saath deterministic Windows 11 setup,
-> - `params.yaml` + strict Pydantic v2 config validation,
-> - Canonical 9-feature contract (`contracts/features.py`),
-> - Split Pandera validation jismein humne real IBM whitespace bug live pakda,
-> - Clean zero-null Parquet + locked 80/20 stratified holdout + train-only interactive Plotly EDA!
->
-> **Agle Episode (Episode 2 — `ep-02-dvc-features`)** mein hum is poore pipeline ko **DVC DAG** mein convert karenge — aap live dekhenge ki jab hum `dvc repro` doosri baar chalate hain ya `tuning.n_trials` change karte hain, toh DVC unchanged data stages ko automatically skip kar deta hai — aur saath hi banayenge leak-free `ColumnTransformer` feature pipeline!
->
-> Agar yeh Episode helpful laga, toh video ko **Like** kijiye, apna Quiz score **comment** mein likhiye, aur **Santosh Analytics** ko subscribe kar lijiye taaki Episode 2 miss na ho. Milte hain agle video mein — happy building!"
+**Happy Learning!**

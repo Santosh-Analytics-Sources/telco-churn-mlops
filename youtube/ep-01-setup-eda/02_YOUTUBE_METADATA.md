@@ -28,20 +28,19 @@ https://github.com/Santosh-Analytics-Sources/telco-churn-mlops/tree/main/youtube
 
 ---
 CHAPTERS
-00:00 Hook — Why Jupyter Notebooks Break in Production
-01:00 Business Problem, Static Snapshot Caveat & Objectives
-03:30 Core Concepts: uv, src-layout & params.yaml + Pydantic v2
-05:30 The Real TotalCharges Whitespace Trap & Zero-Leakage Rule
-07:30 Windows 11 Setup: Installing uv & Cloning the Repo
-09:30 Production Repository Walkthrough in VS Code
-11:00 Step 1: Data Ingestion (Sole DVC Owner)
-12:30 Step 2: Live Camera Demo — Strict Pandera Catches 11 Corrupt Rows!
-14:30 Step 3: Clean (Zero-Null Gate) -> Locked 80/20 Split -> Train-Only EDA
-17:00 Step 4: Quality Gates (ruff, mypy & pytest)
-19:00 Common Mistakes & Windows 11 Troubleshooting
-21:00 5 Interactive Quizzes (Comment Your Score!)
-23:30 3 Hands-On Assignments (Hints + Solutions in Repo)
-24:45 Summary & Episode 2 Teaser (DVC DAG & ColumnTransformer)
+00:00 Part 1 — Introduction & Hook (Why MLOps?)
+02:00 Part 2 — Business Problem & Static Snapshot Honesty
+04:00 Part 3 — Complete 6-Zone Architecture Walkthrough (Interactive Diagram)
+07:00 Part 4 — Technology Stack & Why Each Tool Matters
+09:00 Part 5 — Windows 11 Environment Setup (uv + uv.lock)
+12:00 Part 6 — Production src-Layout Project Structure
+14:00 Part 7 — Configuration (params.yaml + Pydantic) & 9-Feature Contract
+18:00 Part 8 — Data Ingestion (IBM Telco CSV, Sole DVC Owner)
+21:00 Part 9 — Live Demo: Split Pandera Validation Catches 11 Whitespace Rows!
+25:00 Part 10 — Data Cleaning (Zero-Null Gate) & Locked 80/20 Split
+29:00 Part 11 — Train-Only Plotly EDA & Quality Gates (ruff, mypy, pytest)
+33:00 Part 12 — Episode Recap & Quick Quiz
+34:00 Part 13 — Hands-On Assignment & Episode 2 Teaser (DVC DAG)
 
 ---
 FREE TOOLS & OFFICIAL DOCUMENTATION
@@ -87,4 +86,4 @@ Comment your Quiz score (out of 5) below and subscribe to Santosh Analytics for 
 - **Screen Readability:**
   - Windows Terminal font size: `16pt` (Cascadia Code / JetBrains Mono, high-contrast dark theme).
   - VS Code zoom: `Ctrl + =` twice (`125%` zoom) so `params.yaml` and Python code stay crisp on mobile phones!
-  - Open `youtube/ep-01-setup-eda/04_interactive_pipeline_visualizer.html` in Chrome at `110%` zoom (`F11` fullscreen) for the concept & Pandera trap visual demos.
+  - Open `youtube/ep-01-setup-eda/04_interactive_architecture_diagram.html` in Chrome (or OBS Browser Source with `?zone=1&hud=0`) — press `1`–`6` to spotlight zones, `I` for Hinglish presenter cue card, `H` for clean HUD-free OBS recording, and `D` for Dark/Light mode.
