@@ -1,0 +1,35 @@
+# Render Blueprint for telco-churn-mlops (API + Streamlit UI)
+# Free-tier note: Render free web services spin down after 15 min idle (~1 min cold start)
+# and share 750 free instance hours/month per workspace. See docs/RUNBOOK.md.
+
+services:
+  - type: web
+    name: telco-churn-api
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile.api
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_VERSION
+        sync: false # Set to explicit integer resolved from MLflow @champion
+      - key: MLFLOW_TRACKING_URI
+        sync: false
+      - key: MLFLOW_TRACKING_USERNAME
+        sync: false
+      - key: MLFLOW_TRACKING_PASSWORD
+        sync: false
+
+  - type: web
+    name: telco-churn-ui
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile.ui
+    dockerContext: .
+    plan: free
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: API_BASE_URL
+        fromService:
+          type: web
+          name: telco-churn-api
+          property: hostport

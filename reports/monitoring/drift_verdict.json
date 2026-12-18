@@ -1,0 +1,21 @@
+{
+  "tier_1_data_drift": {
+    "drift_detected": true,
+    "drifted_feature_count": 4,
+    "total_features": 9,
+    "drifted_feature_share": 0.4444,
+    "drift_share_threshold": 0.3,
+    "drifted_features": [
+      "Contract",
+      "MonthlyCharges",
+      "PaymentMethod",
+      "TotalCharges"
+    ]
+  },
+  "tier_2_prediction_drift": {
+    "enabled": true,
+    "drift_detected": true,
+    "drift_score": 0.411185
+  },
+  "retrain_recommended": true
+}

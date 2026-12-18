@@ -1,0 +1,19 @@
+{
+  "model_family": "lightgbm",
+  "best_params": {
+    "n_estimators": 114,
+    "learning_rate": 0.03704795176171909,
+    "num_leaves": 15,
+    "min_child_samples": 35,
+    "subsample": 0.7891980353313023,
+    "colsample_bytree": 0.8303068815269233,
+    "reg_lambda": 8.736700845705055,
+    "scale_pos_weight": 2.3858942279726953
+  },
+  "oof_pr_auc": 0.66,
+  "threshold": 0.5124,
+  "oof_recall": 0.7512,
+  "oof_precision": 0.5543,
+  "oof_f1": 0.6379,
+  "used_fallback": false
+}

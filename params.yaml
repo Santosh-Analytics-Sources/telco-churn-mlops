@@ -1,0 +1,64 @@
+data:
+  raw_path: data/raw/telco_churn.csv
+  processed_dir: data/processed
+  target_col: Churn
+  positive_label: "Yes"
+  drop_cols: [customerID]          # Demographics excluded from model, audited in slice check
+  audit_cols: [SeniorCitizen]      # Retained in holdout audit file for slice evaluation only
+
+features:
+  numeric_cols: [tenure, MonthlyCharges, TotalCharges]
+  categorical_cols:
+    - Contract
+    - InternetService
+    - OnlineSecurity
+    - TechSupport
+    - PaymentMethod
+    - PaperlessBilling
+
+split:
+  test_size: 0.20                  # Locked untouched holdout before tuning
+  n_splits: 5                      # StratifiedKFold inside training split only
+  seed: 42
+
+tuning:
+  n_trials: 25                     # Fast CPU runtime (~15-30s)
+  timeout_sec: 180
+  sampler_seed: 42
+  model_family: lightgbm           # dummy | logreg | lightgbm
+  use_class_weights: true          # balanced (LogReg) / tuned scale_pos_weight (LightGBM)
+
+evaluation:
+  primary_metric: average_precision
+  threshold_strategy: target_recall
+  target_recall: 0.65
+  min_precision: 0.45              # Prevents degenerate low thresholds predicting all churn
+  fallback_threshold: 0.50         # Used only if no OOF cutoff meets policy
+  risk_bands:
+    low_max: 0.30
+    medium_max: 0.60
+
+promotion:
+  min_pr_auc: 0.63
+  min_recall: 0.65
+  min_precision: 0.45
+  min_improvement: 0.005           # Must beat current @champion PR-AUC
+
+serving:
+  model_name: telco-churn-classifier
+  champion_alias: champion         # Used by CI/CD to resolve immutable MODEL_VERSION
+  fail_on_model_load_error: true   # /ready returns 503 if pinned version fails to load
+  max_batch_rows: 5000
+  max_upload_mb: 10
+
+monitoring:
+  drift_share_threshold: 0.30      # Explicitly passed to Evidently DataDriftPreset(drift_share=...)
+  prediction_drift_enabled: true
+  performance_monitoring_enabled: true
+  min_samples_for_evaluation: 100
+  max_recall_drop: 0.08            # Delayed-label alert threshold vs holdout Recall
+
+logging:
+  log_raw_features: false          # Production safety: metadata only to stdout
+  log_predictions: true
+  log_model_version: true

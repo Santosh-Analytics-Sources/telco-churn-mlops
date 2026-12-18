@@ -1,0 +1,24 @@
+{
+  "status": "evaluated",
+  "n_samples": 500,
+  "threshold": 0.5124,
+  "reference_metrics": {
+    "pr_auc": 0.6596,
+    "recall": 0.754,
+    "precision": 0.5402,
+    "f1": 0.6295
+  },
+  "current_metrics": {
+    "pr_auc": 0.5534,
+    "roc_auc": 0.5828,
+    "recall": 0.4737,
+    "precision": 0.4323,
+    "f1": 0.4521,
+    "accuracy": 0.52,
+    "threshold": 0.5124
+  },
+  "recall_drop": 0.2803,
+  "max_recall_drop": 0.08,
+  "alert_triggered": true,
+  "retrain_recommended": true
+}

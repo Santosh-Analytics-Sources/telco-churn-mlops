@@ -1,0 +1,49 @@
+{
+  "split": "train_only",
+  "rows": 5634,
+  "columns": 11,
+  "null_count": 0,
+  "churn_rate": 0.2654,
+  "majority_baseline_accuracy": 0.7346,
+  "numeric_summary": {
+    "tenure": {
+      "mean": 32.49,
+      "std": 24.57,
+      "min": 0.0,
+      "median": 29.0,
+      "max": 72.0
+    },
+    "MonthlyCharges": {
+      "mean": 64.93,
+      "std": 30.14,
+      "min": 18.4,
+      "median": 70.5,
+      "max": 118.75
+    },
+    "TotalCharges": {
+      "mean": 2299.33,
+      "std": 2279.2,
+      "min": 0.0,
+      "median": 1394.92,
+      "max": 8684.8
+    }
+  },
+  "churn_rate_by_category": {
+    "Contract": {
+      "Month-to-month": 0.4275,
+      "One year": 0.1108,
+      "Two year": 0.0287
+    },
+    "InternetService": {
+      "DSL": 0.1869,
+      "Fiber optic": 0.4209,
+      "No": 0.0725
+    },
+    "PaymentMethod": {
+      "Bank transfer (automatic)": 0.1616,
+      "Credit card (automatic)": 0.1492,
+      "Electronic check": 0.4574,
+      "Mailed check": 0.1928
+    }
+  }
+}

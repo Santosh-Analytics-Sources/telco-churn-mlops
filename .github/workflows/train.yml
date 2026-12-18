@@ -1,0 +1,76 @@
+name: CT — Continuous Training & CML Report
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * 1" # Weekly Monday 02:00 UTC
+  pull_request:
+    paths:
+      - "params.yaml"
+      - "dvc.yaml"
+      - "src/telco_churn/data/**"
+      - "src/telco_churn/features/**"
+      - "src/telco_churn/models/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  train-and-report:
+    runs-on: ubuntu-latest
+    env:
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.DAGSHUB_USER }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+      MPLCONFIGDIR: /tmp/matplotlib
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5.4.2
+        with:
+          enable-cache: true
+
+      - name: Sync frozen dependencies
+        run: uv sync --frozen
+
+      - name: Pull DVC data from DagsHub remote (if configured)
+        continue-on-error: true
+        run: uv run dvc pull
+
+      - name: Reproduce full DVC pipeline
+        run: uv run dvc repro
+
+      - name: Setup CML
+        uses: iterative/setup-cml@v2.1.0
+
+      - name: Generate CML PR report (metrics, threshold, confusion matrix, SHAP)
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "## Continuous Training Report (\`telco-churn-mlops\`)"
+            echo ""
+            echo "### DVC Metrics Diff vs \`main\`"
+            echo '```text'
+            uv run dvc metrics diff main --show-md || cat reports/evaluation/metrics.json
+            echo '```'
+            echo ""
+            cat docs/MODEL_CARD.md
+            echo ""
+            echo "### Holdout Confusion Matrix"
+            echo "![](reports/evaluation/confusion_matrix.png)"
+            echo ""
+            echo "### Top Global Churn Drivers (SHAP)"
+            echo "![](reports/evaluation/shap.png)"
+          } > cml_report.md
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            cml comment create --update cml_report.md
+          else
+            cat cml_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi

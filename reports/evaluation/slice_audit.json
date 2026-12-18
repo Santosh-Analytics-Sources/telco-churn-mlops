@@ -1,0 +1,41 @@
+{
+  "Contract": {
+    "Month-to-month": {
+      "count": 773,
+      "positive_rate": 0.4256,
+      "recall": 0.8511,
+      "precision": 0.5405,
+      "fpr": 0.536
+    },
+    "One year": {
+      "count": 300,
+      "positive_rate": 0.12,
+      "recall": 0.0556,
+      "precision": 0.5,
+      "fpr": 0.0076
+    },
+    "Two year": {
+      "count": 336,
+      "positive_rate": 0.0268,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.0
+    }
+  },
+  "SeniorCitizen": {
+    "0": {
+      "count": 1187,
+      "positive_rate": 0.2325,
+      "recall": 0.7246,
+      "precision": 0.5141,
+      "fpr": 0.2075
+    },
+    "1": {
+      "count": 222,
+      "positive_rate": 0.4414,
+      "recall": 0.8367,
+      "precision": 0.6165,
+      "fpr": 0.4113
+    }
+  }
+}

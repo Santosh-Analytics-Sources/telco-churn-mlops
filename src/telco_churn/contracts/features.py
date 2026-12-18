@@ -1,0 +1,62 @@
+"""Canonical 9-feature contract shared by training, evaluation, FastAPI, and Streamlit."""
+
+from __future__ import annotations
+
+from typing import Literal, get_args
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ContractType = Literal["Month-to-month", "One year", "Two year"]
+InternetServiceType = Literal["DSL", "Fiber optic", "No"]
+OnlineSecurityType = Literal["Yes", "No", "No internet service"]
+TechSupportType = Literal["Yes", "No", "No internet service"]
+PaymentMethodType = Literal[
+    "Electronic check",
+    "Mailed check",
+    "Bank transfer (automatic)",
+    "Credit card (automatic)",
+]
+PaperlessBillingType = Literal["Yes", "No"]
+
+NUMERIC_FEATURES: tuple[str, ...] = ("tenure", "MonthlyCharges", "TotalCharges")
+CATEGORICAL_FEATURES: tuple[str, ...] = (
+    "Contract",
+    "InternetService",
+    "OnlineSecurity",
+    "TechSupport",
+    "PaymentMethod",
+    "PaperlessBilling",
+)
+ALL_FEATURES: tuple[str, ...] = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+
+ALLOWED_CATEGORIES: dict[str, tuple[str, ...]] = {
+    "Contract": get_args(ContractType),
+    "InternetService": get_args(InternetServiceType),
+    "OnlineSecurity": get_args(OnlineSecurityType),
+    "TechSupport": get_args(TechSupportType),
+    "PaymentMethod": get_args(PaymentMethodType),
+    "PaperlessBilling": get_args(PaperlessBillingType),
+}
+
+
+def derive_total_charges(tenure: int, monthly_charges: float) -> float:
+    """Compute default TotalCharges: 0.0 for tenure == 0, else tenure * MonthlyCharges."""
+    if tenure == 0:
+        return 0.0
+    return round(float(tenure) * float(monthly_charges), 2)
+
+
+class CustomerFeatures(BaseModel):
+    """Strict 9-feature input schema enforced across training, FastAPI, and Streamlit."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    tenure: int = Field(ge=0, le=120, description="Months the customer has stayed.")
+    MonthlyCharges: float = Field(ge=0.0, le=500.0, description="Current monthly charge (USD).")
+    TotalCharges: float = Field(ge=0.0, le=50000.0, description="Cumulative amount charged (USD).")
+    Contract: ContractType
+    InternetService: InternetServiceType
+    OnlineSecurity: OnlineSecurityType
+    TechSupport: TechSupportType
+    PaymentMethod: PaymentMethodType
+    PaperlessBilling: PaperlessBillingType

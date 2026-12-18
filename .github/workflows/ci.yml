@@ -1,0 +1,74 @@
+name: CI — Quality, Security & Container Smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync frozen dependencies
+        run: uv sync --frozen
+
+      - name: Lint & format check (ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type check (mypy)
+        run: uv run mypy src configs
+
+      - name: Dependency vulnerability scan (uv audit)
+        run: uv audit
+
+      - name: Run unit, contract & FastAPI tests
+        run: uv run pytest
+
+  docker-smoke-and-trivy:
+    runs-on: ubuntu-latest
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Build API container image
+        run: docker build -f docker/Dockerfile.api -t telco-churn-api:ci .
+
+      - name: Smoke test container (/health 200 & fail-closed /ready 503)
+        run: |
+          docker run -d --name api-ci -p 8000:8000 telco-churn-api:ci
+          trap "docker rm -f api-ci" EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/ready)
+          echo "/ready without MODEL_VERSION returned HTTP $STATUS"
+          test "$STATUS" -eq 503
+
+      - name: Trivy container image CVE scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: telco-churn-api:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH

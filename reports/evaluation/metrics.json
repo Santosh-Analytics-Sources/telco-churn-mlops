@@ -1,0 +1,55 @@
+{
+  "run_id": "2999bf9f219146ea89c382856b8cf5d5",
+  "model_uri": "runs:/2999bf9f219146ea89c382856b8cf5d5/model",
+  "selected_threshold": 0.5124,
+  "oof_pr_auc": 0.66,
+  "dummy": {
+    "pr_auc": 0.2654,
+    "roc_auc": 0.5,
+    "recall": 0.0,
+    "precision": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.7346,
+    "threshold": 0.5
+  },
+  "logreg": {
+    "pr_auc": 0.6406,
+    "roc_auc": 0.8386,
+    "recall": 0.8075,
+    "precision": 0.5025,
+    "f1": 0.6195,
+    "accuracy": 0.7367,
+    "threshold": 0.5
+  },
+  "lightgbm": {
+    "pr_auc": 0.6596,
+    "roc_auc": 0.8446,
+    "recall": 0.754,
+    "precision": 0.5402,
+    "f1": 0.6295,
+    "accuracy": 0.7644,
+    "threshold": 0.5124
+  },
+  "top_drivers": [
+    {
+      "feature": "Contract_Month-to-month",
+      "mean_abs_shap": 0.7121
+    },
+    {
+      "feature": "OnlineSecurity_No",
+      "mean_abs_shap": 0.3076
+    },
+    {
+      "feature": "tenure",
+      "mean_abs_shap": 0.3016
+    },
+    {
+      "feature": "MonthlyCharges",
+      "mean_abs_shap": 0.2675
+    },
+    {
+      "feature": "TechSupport_No",
+      "mean_abs_shap": 0.1985
+    }
+  ]
+}

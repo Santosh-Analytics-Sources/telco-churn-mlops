@@ -1,0 +1,16 @@
+.git/
+.dvc/
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.env
+data/
+notebooks/
+tests/
+reports/eda/
+mlflow.db
+mlruns/
+mlartifacts/

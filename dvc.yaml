@@ -1,0 +1,113 @@
+stages:
+  ingest:
+    cmd: uv run python -m telco_churn.data.ingest
+    deps:
+      - src/telco_churn/data/ingest.py
+    params:
+      - data.raw_path
+    outs:
+      - data/raw/telco_churn.csv
+
+  validate:
+    cmd: uv run python -m telco_churn.data.validate --mode pipeline
+    deps:
+      - data/raw/telco_churn.csv
+      - src/telco_churn/data/validate.py
+      - src/telco_churn/contracts/features.py
+    params:
+      - data
+      - features
+
+  clean:
+    cmd: uv run python -m telco_churn.data.clean
+    deps:
+      - data/raw/telco_churn.csv
+      - src/telco_churn/data/clean.py
+      - src/telco_churn/data/validate.py
+    params:
+      - data
+      - features
+    outs:
+      - data/processed/telco_clean.parquet
+
+  split:
+    cmd: uv run python -m telco_churn.data.split
+    deps:
+      - data/processed/telco_clean.parquet
+      - src/telco_churn/data/split.py
+    params:
+      - data
+      - split
+    outs:
+      - data/processed/train.parquet
+      - data/processed/test.parquet
+
+  eda:
+    cmd: uv run python -m telco_churn.data.eda
+    deps:
+      - data/processed/train.parquet
+      - src/telco_churn/data/eda.py
+    params:
+      - data
+      - features
+    outs:
+      - reports/eda/eda_report.html:
+          cache: false
+      - reports/eda/summary.json:
+          cache: false
+
+  tune:
+    cmd: uv run python -m telco_churn.models.tune
+    deps:
+      - data/processed/train.parquet
+      - src/telco_churn/features/build_pipeline.py
+      - src/telco_churn/models/threshold.py
+      - src/telco_churn/models/tune.py
+    params:
+      - features
+      - split
+      - tuning
+      - evaluation
+    outs:
+      - reports/best_params.json:
+          cache: false
+
+  train_eval:
+    cmd: uv run python -m telco_churn.models.train
+    deps:
+      - data/processed/train.parquet
+      - data/processed/test.parquet
+      - reports/best_params.json
+      - src/telco_churn/features/build_pipeline.py
+      - src/telco_churn/models/evaluate.py
+      - src/telco_churn/models/train.py
+    params:
+      - data
+      - features
+      - split
+      - tuning
+      - evaluation
+    metrics:
+      - reports/evaluation/metrics.json:
+          cache: false
+    outs:
+      - reports/evaluation/slice_audit.json:
+          cache: false
+      - reports/evaluation/confusion_matrix.png:
+          cache: false
+      - reports/evaluation/shap.png:
+          cache: false
+      - reports/monitoring/reference.parquet
+
+  register:
+    cmd: uv run python -m telco_churn.models.register
+    deps:
+      - reports/evaluation/metrics.json
+      - reports/evaluation/slice_audit.json
+      - src/telco_churn/models/register.py
+    params:
+      - promotion
+      - serving
+    outs:
+      - docs/MODEL_CARD.md:
+          cache: false
