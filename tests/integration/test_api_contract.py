@@ -69,7 +69,11 @@ def test_predict_and_invalid_payload_return_expected_contracts() -> None:
     with TestClient(app) as client:
         ready = client.get("/ready")
         assert ready.status_code == 200
-        assert ready.json() == {"status": "ready", "model_version": "1", "threshold": 0.5124}
+        ready_body = ready.json()
+        assert ready_body["status"] == "ready"
+        assert ready_body["model_version"] == "1"
+        assert ready_body["threshold"] == 0.5124
+        assert "app_version" in ready_body and "git_sha" in ready_body
 
         ok = client.post("/predict", json=_sample_payload())
         assert ok.status_code == 200

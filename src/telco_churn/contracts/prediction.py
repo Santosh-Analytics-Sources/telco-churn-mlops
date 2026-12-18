@@ -50,3 +50,5 @@ class ReadyResponse(BaseModel):
     status: Literal["ready"]
     model_version: str
     threshold: float
+    app_version: str
+    git_sha: str

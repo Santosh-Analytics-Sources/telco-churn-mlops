@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 from configs.settings import PromotionConfig
-from telco_churn.models.evaluate import compute_classification_metrics, compute_slice_audit
+from telco_churn.models.evaluate import (
+    compute_business_impact,
+    compute_classification_metrics,
+    compute_slice_audit,
+    save_calibration_curve_plot,
+    save_threshold_curve_plot,
+)
 from telco_churn.models.register import evaluate_promotion_gate
 from telco_churn.models.threshold import select_oof_threshold
 
@@ -75,3 +83,19 @@ def test_promotion_gate_blocks_weak_candidate_and_protects_champion() -> None:
     assert evaluate_promotion_gate(strong, promo, current_champion_pr_auc=None)[0] is True
     assert evaluate_promotion_gate(weak_delta, promo, current_champion_pr_auc=0.67)[0] is False
     assert evaluate_promotion_gate(low_recall, promo, current_champion_pr_auc=None)[0] is False
+
+
+def test_calibration_threshold_plots_and_business_impact(tmp_path: Path) -> None:
+    y_true = np.array([1, 1, 1, 0, 0, 0, 1, 0, 1, 0])
+    y_prob = np.array([0.88, 0.72, 0.61, 0.45, 0.25, 0.12, 0.80, 0.30, 0.55, 0.10])
+
+    metrics = compute_classification_metrics(y_true, y_prob, threshold=0.50)
+    assert 0.0 <= metrics["brier_score"] <= 1.0
+
+    impact = compute_business_impact(y_true, y_prob, threshold=0.50)
+    assert impact["customers_evaluated"] == 10
+    assert impact["customers_targeted"] == 5
+
+    cal_png = save_calibration_curve_plot(y_true, y_prob, tmp_path / "cal.png")
+    thr_png = save_threshold_curve_plot(y_true, y_prob, 0.50, 0.65, 0.45, tmp_path / "thr.png")
+    assert cal_png.exists() and thr_png.exists()

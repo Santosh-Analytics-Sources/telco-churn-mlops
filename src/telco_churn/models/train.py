@@ -23,9 +23,12 @@ from sklearn.pipeline import Pipeline
 from configs.settings import ParamsConfig, load_params
 from telco_churn.features.build_pipeline import build_model_pipeline, get_feature_names
 from telco_churn.models.evaluate import (
+    compute_business_impact,
     compute_classification_metrics,
     compute_slice_audit,
+    save_calibration_curve_plot,
     save_confusion_matrix_plot,
+    save_threshold_curve_plot,
 )
 from telco_churn.models.tune import configure_mlflow
 
@@ -133,6 +136,16 @@ def run_train_eval(
     cm_path = save_confusion_matrix_plot(
         y_test, lgbm_probs, threshold, eval_dir / "confusion_matrix.png"
     )
+    cal_path = save_calibration_curve_plot(y_test, lgbm_probs, eval_dir / "calibration_curve.png")
+    thr_path = save_threshold_curve_plot(
+        y_test,
+        lgbm_probs,
+        selected_threshold=threshold,
+        target_recall=params.evaluation.target_recall,
+        min_precision=params.evaluation.min_precision,
+        out_path=eval_dir / "threshold_curve.png",
+    )
+    business_impact = compute_business_impact(y_test, lgbm_probs, threshold)
     top_drivers = _save_shap_bar_plot(
         lgbm_pipe, X_test.iloc[: min(300, len(X_test))], eval_dir / "shap.png"
     )
@@ -154,6 +167,8 @@ def run_train_eval(
         mlflow.log_metrics({f"dummy_{k}": v for k, v in dummy_metrics.items()})
         mlflow.log_metrics({f"logreg_{k}": v for k, v in logreg_metrics.items()})
         mlflow.log_artifact(str(cm_path), artifact_path="evaluation")
+        mlflow.log_artifact(str(cal_path), artifact_path="evaluation")
+        mlflow.log_artifact(str(thr_path), artifact_path="evaluation")
         mlflow.log_artifact(str(eval_dir / "shap.png"), artifact_path="evaluation")
         mlflow.log_dict(
             {
@@ -179,6 +194,7 @@ def run_train_eval(
         "dummy": dummy_metrics,
         "logreg": logreg_metrics,
         "lightgbm": lgbm_metrics,
+        "business_impact_illustrative": business_impact,
         "top_drivers": top_drivers[:5],
     }
     (eval_dir / "metrics.json").write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")

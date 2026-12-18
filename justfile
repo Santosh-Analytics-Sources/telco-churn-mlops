@@ -64,7 +64,10 @@ monitor-drift:
 monitor-perf:
     uv run python -m telco_churn.monitoring.performance
 
-monitor-all: simulate-drift monitor-drift monitor-perf
+trigger-retrain:
+    uv run python -m telco_churn.monitoring.trigger_retrain
+
+monitor-all: simulate-drift monitor-drift monitor-perf trigger-retrain
 
 # Run full DVC pipeline
 repro:

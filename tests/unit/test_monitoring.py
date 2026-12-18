@@ -11,6 +11,7 @@ from configs.settings import load_params
 from telco_churn.monitoring.drift import evaluate_drift
 from telco_churn.monitoring.performance import evaluate_delayed_performance
 from telco_churn.monitoring.simulate_drift import simulate_production_batch
+from telco_churn.monitoring.trigger_retrain import evaluate_monitoring_verdict
 
 
 def _synthetic_reference(n: int = 400, seed: int = 42) -> pd.DataFrame:
@@ -86,3 +87,29 @@ def test_delayed_performance_skips_below_min_samples() -> None:
     perf = evaluate_delayed_performance(small_df, ref_metrics, threshold=0.50, params=params)
     assert perf["status"] == "insufficient_samples"
     assert perf["alert_triggered"] is False
+
+
+def test_monitoring_verdict_combines_drift_and_recall_alerts() -> None:
+    clean = evaluate_monitoring_verdict(
+        {
+            "tier_1_data_drift": {"drift_detected": False},
+            "tier_2_prediction_drift": {"drift_detected": False},
+        },
+        {"alert_triggered": False},
+    )
+    assert clean["should_retrain"] is False
+
+    drifted = evaluate_monitoring_verdict(
+        {
+            "tier_1_data_drift": {
+                "drift_detected": True,
+                "drifted_feature_count": 4,
+                "total_features": 9,
+                "drifted_feature_share": 0.4444,
+            },
+            "tier_2_prediction_drift": {"drift_detected": True},
+        },
+        {"alert_triggered": True, "recall_drop": 0.28, "max_recall_drop": 0.08},
+    )
+    assert drifted["should_retrain"] is True
+    assert len(drifted["reasons"]) == 3

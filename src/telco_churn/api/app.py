@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -16,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 
 from configs.settings import ParamsConfig, load_env, load_params
+from telco_churn import __version__ as APP_VERSION
 from telco_churn.api.logging import configure_logging, get_logger, log_prediction_event
 from telco_churn.api.predictor import ModelPredictor
 from telco_churn.contracts.features import ALL_FEATURES, CustomerFeatures
@@ -80,6 +82,8 @@ def create_app(
             status="ready",
             model_version=pred.model_version,
             threshold=pred.threshold,
+            app_version=APP_VERSION,
+            git_sha=os.getenv("GIT_SHA", "local"),
         )
 
     @app.post("/predict", response_model=PredictionResponse)

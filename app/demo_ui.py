@@ -53,14 +53,23 @@ def _sidebar_customer_inputs() -> dict[str, Any]:
     )
 
     derived_total = derive_total_charges(int(tenure), float(monthly))
-    override = st.sidebar.checkbox("Override TotalCharges", value=False)
-    if override:
-        total = st.sidebar.number_input(
-            "TotalCharges ($)", min_value=0.0, max_value=50000.0, value=derived_total, step=10.0
-        )
-    else:
-        st.sidebar.metric("Auto-Derived TotalCharges ($)", f"${derived_total:,.2f}")
+    use_estimate = st.sidebar.checkbox(
+        "Estimate TotalCharges (tenure x MonthlyCharges)",
+        value=True,
+        help="Approximation only — uncheck to enter actual historical TotalCharges.",
+    )
+    if use_estimate:
+        st.sidebar.metric("Estimated TotalCharges ($)", f"${derived_total:,.2f}")
+        st.sidebar.caption("Approximation only; actual historical billing may differ.")
         total = derived_total
+    else:
+        total = st.sidebar.number_input(
+            "Actual Historical TotalCharges ($)",
+            min_value=0.0,
+            max_value=50000.0,
+            value=derived_total,
+            step=10.0,
+        )
 
     internet = st.sidebar.selectbox("InternetService", ALLOWED_CATEGORIES["InternetService"])
     security = st.sidebar.selectbox("OnlineSecurity", ALLOWED_CATEGORIES["OnlineSecurity"])

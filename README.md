@@ -10,11 +10,11 @@ End-to-end, production-grade MLOps pipeline for **IBM Telco Customer Churn** pre
 
 - **Single DVC Owner:** `ingest` stage in `dvc.yaml` owns `data/raw/telco_churn.csv` (no overlapping `data/raw.dvc`).
 - **Split Pandera Validation:** `just validate-raw-strict` visibly catches the ~11 whitespace `TotalCharges` rows in the raw IBM CSV; `dvc repro` runs pipeline validation (allowing blanks only when `tenure == 0`) followed by a strict post-clean zero-null Pandera gate.
-- **Zero Leakage Guard:** Locked 80/20 stratified holdout split immediately after cleaning; `ColumnTransformer` is fit independently inside every 5-fold CV split; holdout test set is evaluated **once**.
-- **OOF Threshold Policy (Anti-Gaming):** No hardcoded `0.50` threshold in `params.yaml`. Operating cutoff is selected strictly on out-of-fold predictions (`target_recall: 0.65`, `min_precision: 0.45`) and persisted with the MLflow model.
-- **Shared 9-Feature Contract:** `src/telco_churn/contracts/features.py` enforces exact train-serve parity across training, FastAPI, and Streamlit (with auto-derived `TotalCharges` + optional override).
-- **Immutable `MODEL_VERSION` Serving:** CI/CD resolves MLflow `@champion` → an explicit integer `MODEL_VERSION`. FastAPI has **no `GET /train`** and **no silent stub fallback** (`/ready` returns `503` if the pinned model fails to load). Logs safe structured JSON metadata to stdout (`log_raw_features: false`).
-- **3-Tier Monitoring:** Evidently AI input data drift (`drift_share=0.30` explicitly on the 9 input columns) + separate prediction drift + delayed-label Recall/PR-AUC performance check.
+- **Zero Leakage Guard:** Locked 80/20 stratified holdout split immediately after cleaning; `ColumnTransformer` is fit independently inside every 5-fold CV split; holdout test set is evaluated **once**. *(Note: IBM Telco Churn is a static snapshot, not a chronological time series — this evaluates generalization on held-out customers; true temporal forecasting requires observation timestamps, feature windows, and temporal splits.)*
+- **OOF Threshold Policy + Calibration & Economics:** No hardcoded `0.50` threshold in `params.yaml`. Operating cutoff is selected strictly on OOF predictions (`target_recall: 0.65`, `min_precision: 0.45`), accompanied by `threshold_curve.png`, Brier score + `calibration_curve.png`, and illustrative retention-campaign economics.
+- **Shared 9-Feature Contract:** `src/telco_churn/contracts/features.py` enforces exact train-serve parity across training, FastAPI, and Streamlit (with independent `TotalCharges` + optional clearly-labeled estimation toggle).
+- **Immutable `MODEL_VERSION` + App Lineage:** CI/CD resolves MLflow `@champion` → explicit integer `MODEL_VERSION`, propagates it to Render, and `/ready` exposes both `model_version` and `app_version`/`git_sha` (fail-closed `503` if model fails to load; no `GET /train`). Logs safe structured JSON metadata to stdout (`log_raw_features: false`).
+- **3-Tier Monitoring → Governed CT Loop:** Evidently AI input data drift (`drift_share=0.30` on the 9 input columns) + separate prediction drift + delayed-label Recall drop check + `trigger_retrain.py` (persists `history.jsonl` and optionally dispatches `train.yml` for human-reviewed retraining).
 - **3-Workflow CI / CT / CD:** `ci.yml` (`ruff`, `mypy`, `uv audit`, `pytest`, container smoke, Trivy), `train.yml` (`dvc repro` + CML PR report), `release.yml` (immutable `MODEL_VERSION`, GHCR, Render deploy + live `/ready` smoke test).
 - **Explicit Non-Goals (v1.1):** No Kubernetes, no Prometheus/Grafana, no MongoDB Atlas, no Feature Store.
 
@@ -73,7 +73,19 @@ uv run python -m telco_churn.monitoring.performance
 uv run python -m telco_churn.monitoring.simulate_drift --mode drift
 uv run python -m telco_churn.monitoring.drift
 uv run python -m telco_churn.monitoring.performance
+uv run python -m telco_churn.monitoring.trigger_retrain
 ```
+
+### Windows Prerequisites & Notes
+- Install [`uv`](https://docs.astral.sh/uv/) (`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`), Git, and optionally [`just`](https://github.com/casey/just) + Docker Desktop.
+- On Windows PowerShell, set env vars via `$env:MODEL_VERSION="1"` before running `uvicorn`.
+- Runtime benchmark: 25 Optuna trials + 5-fold CV + holdout evaluation runs in ~20–45s on a modern multi-core laptop CPU (no GPU required).
+
+---
+
+## License & Dataset Attribution
+- Code is licensed under the [MIT License](LICENSE).
+- Dataset: **IBM Telco Customer Churn** sample dataset (public educational snapshot).
 
 ### 5. Quality Checks
 ```bash

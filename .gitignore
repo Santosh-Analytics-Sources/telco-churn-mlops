@@ -19,6 +19,7 @@ data/processed/
 reports/eda/*.html
 reports/monitoring/*.html
 reports/monitoring/*.json
+reports/monitoring/*.jsonl
 reports/monitoring/*.parquet
 mlruns/
 mlartifacts/

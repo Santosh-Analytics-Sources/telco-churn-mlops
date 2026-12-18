@@ -110,8 +110,19 @@ Demographics (`gender`, `SeniorCitizen`) and `customerID` are excluded from mode
 | :--- | ---: | ---: | ---: | ---: | ---: |
 {slice_table}
 
+## Probability Calibration & Illustrative Business Impact
+- **Brier Score (Holdout, raw LightGBM probabilities):** `{lgb.get("brier_score", "N/A")}`
+- Probabilities reflect class-weighted LightGBM scores (`scale_pos_weight`) audited via
+  `reports/evaluation/calibration_curve.png` (not post-hoc calibrated in v1).
+- Illustrative retention economics (₹300 cost, ₹5,000 churn value, 20% save rate — illustrative
+  assumptions, not IBM dataset figures) are logged in `reports/evaluation/metrics.json`.
+
 ## Known Limitations
-- Trained on static IBM Telco Churn snapshot (~7,043 rows); requires periodic drift monitoring.
+- **Static Snapshot Dataset:** The IBM Telco dataset (~7,043 rows) is a static snapshot, not a
+  chronological sequence. The 80/20 holdout evaluates held-out customers rather than future months;
+  temporal production requires observation timestamps, feature windows, and temporal splits.
+- **Fairness Caveat:** Excluding demographic columns (`gender`, `SeniorCitizen`) does **not**
+  guarantee fairness because correlated proxy features can still encode group disparities.
 - Operating threshold is tuned strictly on OOF predictions (`target_recall` + `min_precision`).
 """
 

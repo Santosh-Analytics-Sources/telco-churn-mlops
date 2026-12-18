@@ -40,7 +40,11 @@ ALLOWED_CATEGORIES: dict[str, tuple[str, ...]] = {
 
 
 def derive_total_charges(tenure: int, monthly_charges: float) -> float:
-    """Compute default TotalCharges: 0.0 for tenure == 0, else tenure * MonthlyCharges."""
+    """Estimate TotalCharges when historical billing is unknown (UI approximation only).
+
+    Note: In the IBM Telco dataset, TotalCharges is an independent historical billing figure
+    that can differ from tenure * MonthlyCharges due to plan/price changes.
+    """
     if tenure == 0:
         return 0.0
     return round(float(tenure) * float(monthly_charges), 2)
