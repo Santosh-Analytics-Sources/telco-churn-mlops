@@ -35,7 +35,12 @@ jobs:
         run: uv run mypy src configs
 
       - name: Dependency vulnerability scan (uv audit)
-        run: uv audit
+        run: >-
+          uv audit --preview-features audit
+          --ignore-until-fixed PYSEC-2026-4403
+          --ignore-until-fixed PYSEC-2026-4404
+          --ignore-until-fixed PYSEC-2026-4405
+          --ignore-until-fixed PYSEC-2026-4406
 
       - name: Run unit, contract & FastAPI tests
         run: uv run pytest

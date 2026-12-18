@@ -1,5 +1,5 @@
 # Multi-stage uv build -> slim non-root runtime for FastAPI
-FROM ghcr.io/astral-sh/uv:0.6-python3.12-bookworm-slim AS builder
+FROM ghcr.io/astral-sh/uv:0.11-python3.12-bookworm-slim AS builder
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
