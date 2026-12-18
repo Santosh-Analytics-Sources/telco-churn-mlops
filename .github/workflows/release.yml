@@ -77,26 +77,31 @@ jobs:
             ${{ env.UI_IMAGE }}:${{ github.sha }}
             ${{ env.UI_IMAGE }}:v${{ steps.resolve.outputs.model_version }}
 
-      - name: Propagate MODEL_VERSION to Render & trigger deploy hooks
+      - name: Propagate MODEL_VERSION & immutable GHCR SHA image to Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_API_SERVICE_ID: ${{ secrets.RENDER_API_SERVICE_ID }}
           RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
           RENDER_UI_DEPLOY_HOOK: ${{ secrets.RENDER_UI_DEPLOY_HOOK }}
           RESOLVED_VERSION: ${{ steps.resolve.outputs.model_version }}
+          DEPLOY_IMAGE: ${{ env.API_IMAGE }}:${{ github.sha }}
         run: |
           if [ -n "${RENDER_API_KEY}" ] && [ -n "${RENDER_API_SERVICE_ID}" ]; then
-            echo "Updating Render MODEL_VERSION=${RESOLVED_VERSION} via Render API..."
+            echo "Updating Render MODEL_VERSION=${RESOLVED_VERSION} and deploying ${DEPLOY_IMAGE}..."
             curl -fsS -X PUT \
               "https://api.render.com/v1/services/${RENDER_API_SERVICE_ID}/env-vars/MODEL_VERSION" \
               -H "Authorization: Bearer ${RENDER_API_KEY}" \
               -H "Content-Type: application/json" \
               -d "{\"value\":\"${RESOLVED_VERSION}\"}"
-          fi
-          if [ -n "${RENDER_API_DEPLOY_HOOK}" ]; then
+            curl -fsS -X POST \
+              "https://api.render.com/v1/services/${RENDER_API_SERVICE_ID}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageUrl\":\"${DEPLOY_IMAGE}\"}"
+          elif [ -n "${RENDER_API_DEPLOY_HOOK}" ]; then
             curl -fsS -X POST "${RENDER_API_DEPLOY_HOOK}"
           else
-            echo "RENDER_API_DEPLOY_HOOK not set; skipping Render API deploy trigger."
+            echo "No Render credentials/hook set; skipping Render API deploy trigger."
           fi
           if [ -n "${RENDER_UI_DEPLOY_HOOK}" ]; then
             curl -fsS -X POST "${RENDER_UI_DEPLOY_HOOK}"

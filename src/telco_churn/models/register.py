@@ -67,8 +67,9 @@ def _render_model_card(
     slice_lines = []
     for col, groups in slice_audit.items():
         for val, stats in groups.items():
+            pos = stats.get("positives", round(stats["count"] * stats["positive_rate"]))
             slice_lines.append(
-                f"| `{col}={val}` | {stats['count']} | {stats['positive_rate']:.2%} "
+                f"| `{col}={val}` | {stats['count']} | {pos} | {stats['positive_rate']:.2%} "
                 f"| {stats['recall']:.2%} | {stats['precision']:.2%} | {stats['fpr']:.2%} |"
             )
     slice_table = "\n".join(slice_lines)
@@ -106,8 +107,8 @@ def _render_model_card(
 Demographics (`gender`, `SeniorCitizen`) and `customerID` are excluded from model features.
 `SeniorCitizen` and `Contract` are audited on the untouched holdout split below:
 
-| Slice | Count | Churn Rate | Recall | Precision | FPR |
-| :--- | ---: | ---: | ---: | ---: | ---: |
+| Slice | Count | Positives | Churn Rate | Recall | Precision | FPR |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 {slice_table}
 
 ## Probability Calibration & Illustrative Business Impact

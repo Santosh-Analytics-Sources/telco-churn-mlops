@@ -89,6 +89,18 @@ def test_delayed_performance_skips_below_min_samples() -> None:
     assert perf["alert_triggered"] is False
 
 
+def test_covariate_mode_shifts_inputs_without_flipping_labels() -> None:
+    params = load_params(Path("params.yaml"))
+    ref_df = _synthetic_reference(400)
+    clean_cur, clean_delayed = simulate_production_batch(ref_df, mode="clean", n_samples=350)
+    cov_cur, cov_delayed = simulate_production_batch(ref_df, mode="covariate", n_samples=350)
+
+    assert (clean_delayed["Churn"].to_numpy() == cov_delayed["Churn"].to_numpy()).all()
+    verdict = evaluate_drift(ref_df, cov_cur, params)
+    assert verdict["tier_1_data_drift"]["drift_detected"] is True
+    assert len(clean_cur) == len(cov_cur)
+
+
 def test_monitoring_verdict_combines_drift_and_recall_alerts() -> None:
     clean = evaluate_monitoring_verdict(
         {

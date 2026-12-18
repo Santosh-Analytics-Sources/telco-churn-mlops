@@ -38,18 +38,24 @@ def _load_scoring_model(params: ParamsConfig) -> tuple[Any, float]:
 
 def simulate_production_batch(
     ref_df: pd.DataFrame,
-    mode: Literal["clean", "drift"],
+    mode: Literal["clean", "covariate", "drift"],
     pipeline: Any | None = None,
     threshold: float = 0.50,
     n_samples: int = 500,
     seed: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Create simulated current traffic and delayed actual labels for Episode 6 demos."""
+    """Create simulated current traffic and delayed actual labels for Episode 6 demos.
+
+    Modes:
+    - clean: In-distribution sample with original labels.
+    - covariate: Shifts 4 correlated input features while retaining original labels.
+    - drift: Shifts 4 input features + synthetic concept-drift labels to test Tier 3 Recall alerts.
+    """
     rng = np.random.default_rng(seed)
     sample = ref_df.sample(n=min(n_samples, len(ref_df)), replace=True, random_state=seed).copy()
     sample = sample.reset_index(drop=True)
 
-    if mode == "drift":
+    if mode in ("covariate", "drift"):
         # Shift 4 correlated input features -> unambiguously clears drift_share=0.30 on 9 features
         sample["MonthlyCharges"] = np.round(sample["MonthlyCharges"] + 25.0, 2)
         mask_contract = rng.uniform(0.0, 1.0, size=len(sample)) < 0.80
@@ -64,7 +70,7 @@ def simulate_production_batch(
         probs = np.asarray(pipeline.predict_proba(sample[list(ALL_FEATURES)])[:, 1], dtype=float)
     else:
         probs = sample["predicted_probability"].to_numpy(dtype=float)
-        if mode == "drift":
+        if mode in ("covariate", "drift"):
             probs = np.clip(probs + 0.18, 0.0, 1.0)
 
     current_df = sample[list(ALL_FEATURES)].copy()
@@ -87,7 +93,7 @@ def simulate_production_batch(
 
 def run_simulation(
     params: ParamsConfig,
-    mode: Literal["clean", "drift"],
+    mode: Literal["clean", "covariate", "drift"],
     monitoring_dir: Path = Path("reports/monitoring"),
     n_samples: int = 500,
 ) -> tuple[Path, Path]:
@@ -115,8 +121,10 @@ def run_simulation(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Simulate clean or drifted Telco Churn traffic.")
-    parser.add_argument("--mode", choices=["clean", "drift"], required=True)
+    parser = argparse.ArgumentParser(
+        description="Simulate clean, covariate, or concept-drift data."
+    )
+    parser.add_argument("--mode", choices=["clean", "covariate", "drift"], required=True)
     parser.add_argument("--n-samples", type=int, default=500)
     args = parser.parse_args()
     run_simulation(load_params(), mode=args.mode, n_samples=args.n_samples)

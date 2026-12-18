@@ -104,6 +104,7 @@ def compute_slice_audit(
             fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
             col_report[str(value)] = {
                 "count": int(mask.sum()),
+                "positives": int(y_s.sum()),
                 "positive_rate": round(float(y_s.mean()), 4),
                 "recall": round(float(recall_score(y_s, p_s, zero_division=0)), 4),
                 "precision": round(float(precision_score(y_s, p_s, zero_division=0)), 4),
@@ -190,7 +191,9 @@ def save_threshold_curve_plot(
     )
     ax.set_xlabel("Decision Threshold")
     ax.set_ylabel("Score")
-    ax.set_title("Threshold Optimization Curve (Precision / Recall / F1)")
+    ax.set_title(
+        f"Holdout Diagnostic: Precision / Recall / F1 (OOF Threshold={selected_threshold:.2f})"
+    )
     ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
     fig.savefig(out_path, dpi=140)

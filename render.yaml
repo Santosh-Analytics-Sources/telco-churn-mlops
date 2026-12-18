@@ -1,18 +1,19 @@
 # Render Blueprint for telco-churn-mlops (API + Streamlit UI)
+# Deploys prebuilt GHCR images (build-once in CI, deploy-the-exact-artifact).
 # Free-tier note: Render free web services spin down after 15 min idle (~1 min cold start)
 # and share 750 free instance hours/month per workspace. See docs/RUNBOOK.md.
 
 services:
   - type: web
     name: telco-churn-api
-    runtime: docker
-    dockerfilePath: ./docker/Dockerfile.api
-    dockerContext: .
+    runtime: image
+    image:
+      url: ghcr.io/santosh-analytics-sources/telco-churn-api:latest
     plan: free
     healthCheckPath: /ready
     envVars:
       - key: MODEL_VERSION
-        sync: false # Set to explicit integer resolved from MLflow @champion
+        sync: false # Set automatically by release.yml via Render API (integer from @champion)
       - key: MLFLOW_TRACKING_URI
         sync: false
       - key: MLFLOW_TRACKING_USERNAME
@@ -22,9 +23,9 @@ services:
 
   - type: web
     name: telco-churn-ui
-    runtime: docker
-    dockerfilePath: ./docker/Dockerfile.ui
-    dockerContext: .
+    runtime: image
+    image:
+      url: ghcr.io/santosh-analytics-sources/telco-churn-ui:latest
     plan: free
     healthCheckPath: /_stcore/health
     envVars:

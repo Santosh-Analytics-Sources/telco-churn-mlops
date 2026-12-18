@@ -64,6 +64,8 @@ def test_render_blueprint_defines_api_and_ui_without_hardcoded_secrets() -> None
     names = {svc["name"] for svc in render["services"]}
     assert names == {"telco-churn-api", "telco-churn-ui"}
     api_svc = next(svc for svc in render["services"] if svc["name"] == "telco-churn-api")
+    assert api_svc["runtime"] == "image"
+    assert "ghcr.io" in api_svc["image"]["url"]
     assert api_svc["healthCheckPath"] == "/ready"
     env_map = {item["key"]: item for item in api_svc["envVars"]}
     assert env_map["MODEL_VERSION"]["sync"] is False
