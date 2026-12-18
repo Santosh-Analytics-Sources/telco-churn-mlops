@@ -4,13 +4,22 @@
 
 - `@champion` and `@challenger` aliases live in the MLflow Model Registry **only** for discovery and promotion governance.
 - Production serving **never** loads a mutable alias directly and **never** falls back to a stub model.
-- During CD (`.github/workflows/release.yml`), CI resolves `@champion` → an explicit integer `MODEL_VERSION` (e.g., `1`, `2`, `3`), builds/pushes tagged GHCR images, triggers Render deploy webhooks, and verifies `/ready` reports the exact expected `model_version`.
+- During CD (`.github/workflows/release.yml`), CI resolves `@champion` → an explicit integer `MODEL_VERSION` (e.g., `1`, `2`, `3`), updates Render's `MODEL_VERSION` env var via Render API (when `RENDER_API_KEY` + `RENDER_API_SERVICE_ID` secrets are configured), builds/pushes tagged GHCR images, triggers Render deploy webhooks, and verifies `/ready` reports the exact expected `model_version`.
 
 ### Fast Rollback Procedure
 1. Open **GitHub → Actions → `CD — Immutable MODEL_VERSION Release & Render Deploy`**.
 2. Click **Run workflow** (`workflow_dispatch`).
 3. Enter the previous known-good integer in `model_version` (e.g., `1`).
-4. Update `MODEL_VERSION` in Render environment settings (if not synced via Render API) and confirm the post-deployment smoke test passes on `/health`, `/ready`, and `/predict`.
+4. Confirm the post-deployment smoke test passes on `/health`, `/ready` (matching the rolled-back `model_version`), and `/predict`.
+
+### Configuring the DagsHub DVC Remote
+```bash
+uv run dvc remote add -d origin https://dagshub.com/<your-user>/telco-churn-mlops.dvc
+uv run dvc remote modify origin --local auth basic
+uv run dvc remote modify origin --local user <your-user>
+uv run dvc remote modify origin --local password <your-dagshub-token>
+uv run dvc push
+```
 
 ---
 

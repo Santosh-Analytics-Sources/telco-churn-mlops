@@ -60,10 +60,12 @@ stages:
     cmd: uv run python -m telco_churn.models.tune
     deps:
       - data/processed/train.parquet
+      - src/telco_churn/contracts/features.py
       - src/telco_churn/features/build_pipeline.py
       - src/telco_churn/models/threshold.py
       - src/telco_churn/models/tune.py
     params:
+      - data
       - features
       - split
       - tuning
@@ -78,7 +80,9 @@ stages:
       - data/processed/train.parquet
       - data/processed/test.parquet
       - reports/best_params.json
+      - src/telco_churn/contracts/features.py
       - src/telco_churn/features/build_pipeline.py
+      - src/telco_churn/models/threshold.py
       - src/telco_churn/models/evaluate.py
       - src/telco_churn/models/train.py
     params:

@@ -18,6 +18,7 @@ data/processed/
 # Generated local reports (non-committed artifacts)
 reports/eda/*.html
 reports/monitoring/*.html
+reports/monitoring/*.json
 reports/monitoring/*.parquet
 mlruns/
 mlartifacts/

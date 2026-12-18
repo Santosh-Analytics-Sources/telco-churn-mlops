@@ -34,6 +34,7 @@ jobs:
       - name: Type check (mypy)
         run: uv run mypy src configs
 
+      # Ignore 4 currently unfixed transitive orjson advisories until upstream releases a fix
       - name: Dependency vulnerability scan (uv audit)
         run: >-
           uv audit --preview-features audit

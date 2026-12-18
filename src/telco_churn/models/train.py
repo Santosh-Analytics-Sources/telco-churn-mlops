@@ -164,7 +164,11 @@ def run_train_eval(
             },
             "model_metadata.json",
         )
-        mlflow.sklearn.log_model(lgbm_pipe, artifact_path="model")
+        mlflow.sklearn.log_model(
+            lgbm_pipe,
+            artifact_path="model",
+            serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+        )
         run_id = run.info.run_id
 
     metrics_payload: dict[str, Any] = {

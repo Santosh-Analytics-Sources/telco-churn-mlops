@@ -43,8 +43,13 @@ jobs:
         continue-on-error: true
         run: uv run dvc pull
 
-      - name: Reproduce full DVC pipeline
-        run: uv run dvc repro
+      - name: Reproduce DVC pipeline (skip register on PRs to protect @champion)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            uv run dvc repro train_eval
+          else
+            uv run dvc repro
+          fi
 
       - name: Setup CML
         uses: iterative/setup-cml@v2.1.0

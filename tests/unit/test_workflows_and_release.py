@@ -37,6 +37,7 @@ def test_ci_workflow_enforces_quality_uv_audit_and_trivy() -> None:
 
 def test_train_workflow_runs_dvc_repro_and_cml() -> None:
     text = Path(".github/workflows/train.yml").read_text(encoding="utf-8")
+    assert "uv run dvc repro train_eval" in text
     assert "uv run dvc repro" in text
     assert "iterative/setup-cml@" in text
     assert "cml comment create" in text
@@ -51,6 +52,7 @@ def test_release_workflow_resolves_immutable_model_version_and_smoke_tests_rende
     triggers = wf.get("on") or wf.get(True)
     assert "workflow_dispatch" in triggers
     assert "model_version" in triggers["workflow_dispatch"]["inputs"]
+    assert "if: ${{ secrets." not in text
     assert "--resolve-champion" in text
     assert "ghcr.io" in text
     assert "/ready" in text
@@ -62,6 +64,7 @@ def test_render_blueprint_defines_api_and_ui_without_hardcoded_secrets() -> None
     names = {svc["name"] for svc in render["services"]}
     assert names == {"telco-churn-api", "telco-churn-ui"}
     api_svc = next(svc for svc in render["services"] if svc["name"] == "telco-churn-api")
+    assert api_svc["healthCheckPath"] == "/ready"
     env_map = {item["key"]: item for item in api_svc["envVars"]}
     assert env_map["MODEL_VERSION"]["sync"] is False
     assert env_map["MLFLOW_TRACKING_PASSWORD"]["sync"] is False

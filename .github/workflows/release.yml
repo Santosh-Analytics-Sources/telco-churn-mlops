@@ -8,7 +8,6 @@ on:
         required: false
         type: string
   push:
-    branches: [main]
     tags: ["v*"]
 
 permissions:
@@ -58,7 +57,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push API image (tagged with SHA and MODEL_VERSION)
+      - name: Build and push API image (tagged with immutable SHA and MODEL_VERSION)
         uses: docker/build-push-action@v6.10.0
         with:
           context: .
@@ -67,9 +66,8 @@ jobs:
           tags: |
             ${{ env.API_IMAGE }}:${{ github.sha }}
             ${{ env.API_IMAGE }}:v${{ steps.resolve.outputs.model_version }}
-            ${{ env.API_IMAGE }}:latest
 
-      - name: Build and push UI image (tagged with SHA and MODEL_VERSION)
+      - name: Build and push UI image (tagged with immutable SHA and MODEL_VERSION)
         uses: docker/build-push-action@v6.10.0
         with:
           context: .
@@ -78,15 +76,28 @@ jobs:
           tags: |
             ${{ env.UI_IMAGE }}:${{ github.sha }}
             ${{ env.UI_IMAGE }}:v${{ steps.resolve.outputs.model_version }}
-            ${{ env.UI_IMAGE }}:latest
 
-      - name: Trigger Render deploy webhooks
-        if: ${{ secrets.RENDER_API_DEPLOY_HOOK != '' }}
+      - name: Propagate MODEL_VERSION to Render & trigger deploy hooks
         env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_API_SERVICE_ID: ${{ secrets.RENDER_API_SERVICE_ID }}
           RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
           RENDER_UI_DEPLOY_HOOK: ${{ secrets.RENDER_UI_DEPLOY_HOOK }}
+          RESOLVED_VERSION: ${{ steps.resolve.outputs.model_version }}
         run: |
-          curl -fsS -X POST "${RENDER_API_DEPLOY_HOOK}"
+          if [ -n "${RENDER_API_KEY}" ] && [ -n "${RENDER_API_SERVICE_ID}" ]; then
+            echo "Updating Render MODEL_VERSION=${RESOLVED_VERSION} via Render API..."
+            curl -fsS -X PUT \
+              "https://api.render.com/v1/services/${RENDER_API_SERVICE_ID}/env-vars/MODEL_VERSION" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"value\":\"${RESOLVED_VERSION}\"}"
+          fi
+          if [ -n "${RENDER_API_DEPLOY_HOOK}" ]; then
+            curl -fsS -X POST "${RENDER_API_DEPLOY_HOOK}"
+          else
+            echo "RENDER_API_DEPLOY_HOOK not set; skipping Render API deploy trigger."
+          fi
           if [ -n "${RENDER_UI_DEPLOY_HOOK}" ]; then
             curl -fsS -X POST "${RENDER_UI_DEPLOY_HOOK}"
           fi

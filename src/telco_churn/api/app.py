@@ -111,14 +111,14 @@ def create_app(
         )
 
     @app.post("/predict/batch")
-    async def predict_batch(file: Annotated[UploadFile, File()]) -> StreamingResponse:
+    def predict_batch(file: Annotated[UploadFile, File()]) -> StreamingResponse:
         pred = _require_ready()
         assert pred.model_version is not None
         start = time.perf_counter()
         request_id = str(uuid.uuid4())
 
-        raw_bytes = await file.read()
         max_bytes = cfg.serving.max_upload_mb * 1024 * 1024
+        raw_bytes = file.file.read(max_bytes + 1)
         if len(raw_bytes) > max_bytes:
             raise HTTPException(
                 status_code=422,
