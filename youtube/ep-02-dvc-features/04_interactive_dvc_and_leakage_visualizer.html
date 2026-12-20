@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 2 Interactive Visualizer — DVC DAG &amp; Leak-Free Features</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --node-bg: #111c33; --node-border: rgba(148, 163, 184, 0.34);
+      --cyan: #06b6d4; --green: #10b981; --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --node-bg: #ffffff; --node-border: rgba(15, 23, 42, 0.20);
+      --cyan: #0891b2; --green: #059669; --amber: #d97706; --red: #dc2626; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text); user-select: none;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 20; transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: absolute; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tools-strip { display: flex; align-items: center; gap: 6px; }
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-elev); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .btn.active { background: var(--cyan); border-color: var(--cyan); color: #020617; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.8; }
+
+    .main { flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .scenario-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .scenario-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .scen-btn {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer;
+      transition: all 160ms var(--ease);
+    }
+    .scen-btn:hover { border-color: var(--cyan); }
+    .scen-btn.active { background: rgba(6, 182, 212, 0.16); border-color: var(--cyan); color: var(--cyan); }
+
+    .legend { display: flex; gap: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .lg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+    .svg-card {
+      flex: 1; background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px; display: flex; align-items: center; justify-content: center; min-height: 0;
+    }
+    svg#dagSvg { width: 100%; height: 100%; max-width: 1520px; }
+
+    .console-bar {
+      background: #020617; border: 1px solid #334155; border-radius: 12px; padding: 11px 16px;
+      font-family: var(--font-mono); font-size: 12.5px; color: #e2e8f0;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .console-cmd { color: #38bdf8; font-weight: 700; }
+    .console-msg { color: #a7f3d0; }
+
+    .dag-node rect { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 2; transition: all 280ms var(--ease); }
+    .dag-node.skipped rect { stroke: var(--green); fill: rgba(16, 185, 129, 0.12); }
+    .dag-node.running rect { stroke: var(--amber); fill: rgba(245, 158, 11, 0.16); stroke-width: 2.8; }
+    .dag-title { font-size: 14px; font-weight: 700; fill: var(--text); text-anchor: middle; }
+    .dag-sub { font-family: var(--font-mono); font-size: 10.5px; fill: var(--muted); text-anchor: middle; }
+    .dag-status { font-family: var(--font-mono); font-size: 10px; font-weight: 800; text-anchor: middle; }
+    .edge-line { fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-dasharray: 7 7; animation: flow 1.4s linear infinite; opacity: 0.65; }
+    .edge-line.hot { stroke: var(--amber); opacity: 1; stroke-width: 2.8; }
+    .edge-line.cached { stroke: var(--green); animation: none; stroke-dasharray: none; opacity: 0.7; }
+    @keyframes flow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+
+    /* Mode 2: Leakage Simulator */
+    .leak-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
+    .panel-card {
+      background: var(--surface-solid); border: 1.5px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; overflow: auto;
+    }
+    .panel-card.bad { border-color: rgba(239, 68, 68, 0.55); }
+    .panel-card.good { border-color: rgba(16, 185, 129, 0.55); }
+    .badge-tag {
+      display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      font-family: var(--font-mono);
+    }
+    .badge-tag.bad { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .badge-tag.good { background: rgba(16, 185, 129, 0.18); color: var(--green); }
+    .fold-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+    .fold-box {
+      padding: 10px 6px; border-radius: 10px; text-align: center; font-family: var(--font-mono);
+      font-size: 11.5px; font-weight: 700; border: 1.5px solid var(--border); background: var(--surface-elev);
+    }
+    .fold-box.train { border-color: var(--cyan); background: rgba(6, 182, 212, 0.15); color: var(--cyan); }
+    .fold-box.val { border-color: var(--amber); background: rgba(245, 158, 11, 0.18); color: var(--amber); }
+    .fold-box.leaked { border-color: var(--red); background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .code-snippet {
+      background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px;
+      font-family: var(--font-mono); font-size: 11.8px; color: #cbd5e1; line-height: 1.55;
+    }
+    .pipe-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ppill {
+      padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+      background: var(--surface-elev); border: 1px solid var(--border);
+    }
+    .ppill.num { border-color: var(--cyan); color: var(--cyan); }
+    .ppill.cat { border-color: var(--purple); color: var(--purple); }
+    .ppill.drop { border-color: var(--red); color: var(--red); }
+  </style>
+</head>
+<body>
+  <!-- Reusable Inline Brand Logos -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ico-dvc" viewBox="0 0 16 16"><polygon points="8,1.5 14.5,8 8,14.5 1.5,8" fill="#945DD6"/><circle cx="8" cy="5.5" r="1.5" fill="#13ADC7"/><circle cx="5.5" cy="10" r="1.5" fill="#F46837"/><circle cx="10.5" cy="10" r="1.5" fill="#fff"/></symbol>
+      <symbol id="ico-dagshub" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#0F766E"/><circle cx="5" cy="5.5" r="1.5" fill="#5EEAD4"/><circle cx="11" cy="5.5" r="1.5" fill="#5EEAD4"/><circle cx="8" cy="11" r="1.7" fill="#fff"/><path d="M5 7v1.5L8 10M11 7v1.5L8 10" stroke="#5EEAD4" stroke-width="1.3" fill="none"/></symbol>
+      <symbol id="ico-sklearn" viewBox="0 0 16 16"><circle cx="6.5" cy="8.5" r="4.8" fill="#F7931E"/><circle cx="10.5" cy="6.5" r="3.6" fill="#3499CD" fill-opacity="0.9"/></symbol>
+      <symbol id="ico-parquet" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#2563EB"/><rect x="3.5" y="4" width="3.5" height="8" rx="0.8" fill="#93C5FD"/><rect x="8.5" y="4" width="4" height="3.5" rx="0.8" fill="#fff"/><rect x="8.5" y="8.5" width="4" height="3.5" rx="0.8" fill="#38BDF8"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="title">Episode 2: DVC Pipeline DAG &amp; Leak-Free Features</div>
+          <div class="sub">telco-churn-mlops (ep-02-dvc-features) · Santosh Analytics</div>
+        </div>
+        <div class="tools-strip">
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-dvc"/></svg>DVC</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-dagshub"/></svg>DagsHub</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-sklearn"/></svg>Scikit-learn</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-parquet"/></svg>Parquet</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn active" id="tabDag" onclick="switchView('dag')">1. DVC Cache Simulator <kbd>1</kbd></button>
+        <button class="btn" id="tabLeak" onclick="switchView('leak')">2. Leakage vs. Leak-Free CV <kbd>2</kbd></button>
+        <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" onclick="toggleHud()">HUD <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VIEW 1: DVC DAG CACHE SIMULATOR -->
+      <section id="view-dag" class="view active">
+        <div class="scenario-bar">
+          <div class="scenario-btns">
+            <button class="scen-btn active" onclick="applyScenario('first', this)">1st `dvc repro` (Cold Run)</button>
+            <button class="scen-btn" onclick="applyScenario('second', this)">2nd `dvc repro` (All Skipped!)</button>
+            <button class="scen-btn" onclick="applyScenario('ntrials', this)">Edit `tuning.n_trials: 25 → 50`</button>
+            <button class="scen-btn" onclick="applyScenario('cleanpy', this)">Edit `clean.py`</button>
+          </div>
+          <div class="legend">
+            <span><i class="lg-dot" style="background:var(--green)"></i>CACHED / SKIPPED</span>
+            <span><i class="lg-dot" style="background:var(--amber)"></i>RE-RUNNING</span>
+          </div>
+        </div>
+
+        <div class="svg-card">
+          <svg id="dagSvg" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="var(--green)"/></marker>
+              <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="var(--amber)"/></marker>
+            </defs>
+
+            <!-- Edges -->
+            <path id="ed-ing-val" class="edge-line" d="M 210 215 C 250 215, 250 110, 290 110" />
+            <path id="ed-ing-cln" class="edge-line" d="M 210 215 C 250 215, 250 300, 290 300" />
+            <path id="ed-cln-spl" class="edge-line" d="M 470 300 L 540 300" />
+            <path id="ed-spl-eda" class="edge-line" d="M 720 300 C 760 300, 760 120, 800 120" />
+            <path id="ed-spl-tun" class="edge-line" d="M 720 300 C 760 300, 760 280, 800 280" />
+            <path id="ed-spl-trn" class="edge-line" d="M 720 320 C 830 390, 960 390, 1040 310" />
+            <path id="ed-tun-trn" class="edge-line" d="M 980 280 L 1040 280" />
+            <path id="ed-trn-reg" class="edge-line" d="M 1220 280 L 1270 280" />
+
+            <!-- Stage Nodes -->
+            <g class="dag-node" id="n-ingest" transform="translate(30, 165)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">ingest</text>
+              <text class="dag-sub" x="90" y="54">sole owner: raw.csv</text>
+              <text class="dag-sub" x="90" y="70">params: [data.raw_path]</text>
+              <text class="dag-status" id="s-ingest" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-validate" transform="translate(290, 60)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">validate</text>
+              <text class="dag-sub" x="90" y="54">Pandera pipeline mode</text>
+              <text class="dag-sub" x="90" y="70">params: [data, features]</text>
+              <text class="dag-status" id="s-validate" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-clean" transform="translate(290, 250)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">clean</text>
+              <text class="dag-sub" x="90" y="54">telco_clean.parquet</text>
+              <text class="dag-sub" x="90" y="70">params: [data, features]</text>
+              <text class="dag-status" id="s-clean" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-split" transform="translate(540, 250)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">split</text>
+              <text class="dag-sub" x="90" y="54">locked 80/20 holdout</text>
+              <text class="dag-sub" x="90" y="70">params: [data, split]</text>
+              <text class="dag-status" id="s-split" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-eda" transform="translate(800, 70)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">eda</text>
+              <text class="dag-sub" x="90" y="54">train-only Plotly HTML</text>
+              <text class="dag-sub" x="90" y="70">params: [data, features]</text>
+              <text class="dag-status" id="s-eda" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-tune" transform="translate(800, 230)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">tune</text>
+              <text class="dag-sub" x="90" y="54">Optuna + OOF threshold</text>
+              <text class="dag-sub" x="90" y="70">params: [tuning, eval...]</text>
+              <text class="dag-status" id="s-tune" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-train_eval" transform="translate(1040, 230)">
+              <rect width="180" height="100" rx="14"/>
+              <text class="dag-title" x="90" y="34">train_eval</text>
+              <text class="dag-sub" x="90" y="54">holdout + SHAP + ref</text>
+              <text class="dag-sub" x="90" y="70">metrics.json</text>
+              <text class="dag-status" id="s-train_eval" x="90" y="90"></text>
+            </g>
+
+            <g class="dag-node" id="n-register" transform="translate(1270, 230)">
+              <rect width="150" height="100" rx="14"/>
+              <text class="dag-title" x="75" y="34">register</text>
+              <text class="dag-sub" x="75" y="54">@champion gate</text>
+              <text class="dag-sub" x="75" y="70">MODEL_CARD.md</text>
+              <text class="dag-status" id="s-register" x="75" y="90"></text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="console-bar">
+          <span class="console-cmd" id="cmdText">$ uv run dvc repro</span>
+          <span class="console-msg" id="msgText">All 8 stages execute cleanly and write exact MD5 hashes to dvc.lock.</span>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DATA LEAKAGE VS LEAK-FREE CV -->
+      <section id="view-leak" class="view">
+        <div class="scenario-bar">
+          <div class="scenario-btns">
+            <button class="scen-btn active" onclick="setFold(0, this)">CV Fold 1</button>
+            <button class="scen-btn" onclick="setFold(1, this)">CV Fold 2</button>
+            <button class="scen-btn" onclick="setFold(2, this)">CV Fold 3</button>
+            <button class="scen-btn" onclick="setFold(3, this)">CV Fold 4</button>
+            <button class="scen-btn" onclick="setFold(4, this)">CV Fold 5</button>
+          </div>
+          <span style="font-size:12.5px;color:var(--muted);font-weight:600;">Notice how 20% <code>test.parquet</code> stays 100% locked outside all 5 folds!</span>
+        </div>
+
+        <div class="leak-grid">
+          <div class="panel-card bad">
+            <div><span class="badge-tag bad">WRONG — PREPROCESSING LEAKAGE</span></div>
+            <h3>Fitting Scaler &amp; Encoder BEFORE Split / CV</h3>
+            <p style="font-size:13px;color:var(--muted);">
+              <code>X_scaled = StandardScaler().fit_transform(X_all)</code> computes global mean &amp; std using the validation fold — leaking future distribution statistics into training!
+            </p>
+            <div class="fold-row" id="badFolds"></div>
+            <div class="code-snippet">
+              # BAD: Validation fold mean/std already leaked into scaler!<br/>
+              scaler = StandardScaler()<br/>
+              X_all_scaled = scaler.fit_transform(X_all)  # LEAKAGE!<br/>
+              cross_val_score(model, X_all_scaled, y)     # Artificially inflated
+            </div>
+          </div>
+
+          <div class="panel-card good">
+            <div><span class="badge-tag good">RIGHT — build_model_pipeline() INSIDE EVERY FOLD</span></div>
+            <h3>Unfitted ColumnTransformer Fitted Per CV Fold</h3>
+            <p style="font-size:13px;color:var(--muted);">
+              Inside every fold, <code>pipe.fit(X_train_fold, y_train_fold)</code> learns median/mean/categories strictly from the 4 cyan training folds, then only calls <code>.transform()</code> on the amber validation fold!
+            </p>
+            <div class="fold-row" id="goodFolds"></div>
+            <div class="pipe-pills">
+              <span class="ppill num">3 Numeric → Median Impute + StandardScaler</span>
+              <span class="ppill cat">6 Categorical → Mode Impute + OneHotEncoder(handle_unknown="ignore")</span>
+              <span class="ppill drop">remainder="drop" → SeniorCitizen excluded from model!</span>
+            </div>
+            <div class="code-snippet">
+              # GOOD: src/telco_churn/features/build_pipeline.py<br/>
+              pipe = build_model_pipeline(LGBMClassifier(...))<br/>
+              pipe.fit(X.iloc[train_idx], y.iloc[train_idx])  # Fit ONLY on train fold<br/>
+              oof[val_idx] = pipe.predict_proba(X.iloc[val_idx])[:, 1]
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const ALL = ["ingest", "validate", "clean", "split", "eda", "tune", "train_eval", "register"];
+    const EDGES = [
+      ["ed-ing-val", "validate"], ["ed-ing-cln", "clean"], ["ed-cln-spl", "split"],
+      ["ed-spl-eda", "eda"], ["ed-spl-tun", "tune"], ["ed-spl-trn", "train_eval"],
+      ["ed-tun-trn", "train_eval"], ["ed-trn-reg", "register"]
+    ];
+    const SCENARIOS = {
+      first: {
+        running: ALL,
+        cmd: "$ uv run dvc repro",
+        msg: "Cold run: all 8 stages execute in DAG order and lock MD5 hashes in dvc.lock."
+      },
+      second: {
+        running: [],
+        cmd: "$ uv run dvc repro",
+        msg: "All 8 stages SKIPPED! Output: 'Data and pipelines are up to date.' (0s wasted)"
+      },
+      ntrials: {
+        running: ["tune", "train_eval", "register"],
+        cmd: "$ uv run dvc repro  # after tuning.n_trials: 25 -> 50",
+        msg: "ingest, validate, clean, split & eda ALL SKIPPED! Only tune -> train_eval -> register run."
+      },
+      cleanpy: {
+        running: ["clean", "split", "eda", "tune", "train_eval", "register"],
+        cmd: "$ uv run dvc repro  # after editing src/telco_churn/data/clean.py",
+        msg: "ingest & validate SKIPPED! clean and its downstream stages re-execute automatically."
+      }
+    };
+
+    function applyScenario(key, btn) {
+      document.querySelectorAll("#view-dag .scen-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const s = SCENARIOS[key];
+      const runSet = new Set(s.running);
+      ALL.forEach(id => {
+        const node = document.getElementById("n-" + id);
+        const st = document.getElementById("s-" + id);
+        const isRun = runSet.has(id);
+        node.classList.toggle("running", isRun);
+        node.classList.toggle("skipped", !isRun);
+        st.textContent = isRun ? "▶ RE-RUN" : "✓ SKIPPED";
+        st.setAttribute("fill", isRun ? "var(--amber)" : "var(--green)");
+      });
+      EDGES.forEach(([eid, target]) => {
+        const el = document.getElementById(eid);
+        const hot = runSet.has(target);
+        el.classList.toggle("hot", hot);
+        el.classList.toggle("cached", !hot);
+        el.setAttribute("marker-end", hot ? "url(#arr-a)" : "url(#arr-g)");
+      });
+      document.getElementById("cmdText").textContent = s.cmd;
+      document.getElementById("msgText").textContent = s.msg;
+    }
+
+    function setFold(valIdx, btn) {
+      document.querySelectorAll("#view-leak .scen-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("badFolds").innerHTML = [0,1,2,3,4].map(i =>
+        `<div class="fold-box leaked">Fold ${i+1}<br/>${i===valIdx ? "VAL (LEAKED)" : "TRAIN"}</div>`
+      ).join("");
+      document.getElementById("goodFolds").innerHTML = [0,1,2,3,4].map(i =>
+        `<div class="fold-box ${i===valIdx ? "val" : "train"}">Fold ${i+1}<br/>${i===valIdx ? "VAL (transform)" : "TRAIN (fit)"}</div>`
+      ).join("");
+    }
+
+    function switchView(name) {
+      document.getElementById("view-dag").classList.toggle("active", name === "dag");
+      document.getElementById("view-leak").classList.toggle("active", name === "leak");
+      document.getElementById("tabDag").classList.toggle("active", name === "dag");
+      document.getElementById("tabLeak").classList.toggle("active", name === "leak");
+    }
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+    }
+    function toggleHud() {
+      document.body.classList.toggle("hud-hidden");
+      document.getElementById("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "1") switchView("dag");
+      else if (e.key === "2") switchView("leak");
+      else if (e.key === "d" || e.key === "D") toggleTheme();
+      else if (e.key === "h" || e.key === "H") toggleHud();
+    });
+
+    applyScenario("first");
+    setFold(0);
+  </script>
+</body>
+</html>
