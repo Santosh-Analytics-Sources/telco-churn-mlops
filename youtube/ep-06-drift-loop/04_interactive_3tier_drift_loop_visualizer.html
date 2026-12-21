@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 6 Interactive Visualizer — 3-Tier Evidently Drift &amp; Governed CT Loop</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --red: #ef4444; --green: #10b981; --amber: #f59e0b; --cyan: #38bdf8; --purple: #8b5cf6;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --red: #dc2626; --green: #059669; --amber: #d97706; --cyan: #0284c7; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text); user-select: none;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 20; transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: absolute; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--red); box-shadow: 0 0 12px var(--red); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tools-strip { display: flex; align-items: center; gap: 6px; }
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-elev); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--red); transform: translateY(-1px); }
+    .btn.active { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.85; }
+
+    .main { flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .mode-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .mode-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .m-btn {
+      padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--border);
+      background: var(--surface-solid); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .m-btn.active.clean { border-color: var(--green); background: rgba(16, 185, 129, 0.16); color: var(--green); }
+    .m-btn.active.cov { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .m-btn.active.drift { border-color: var(--red); background: rgba(239, 68, 68, 0.16); color: var(--red); }
+
+    .tier-grid { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; min-height: 0; }
+    .card {
+      background: var(--surface-solid); border: 1.5px solid var(--border); border-radius: 16px;
+      padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; overflow: auto;
+    }
+    .card.ok { border-color: rgba(16, 185, 129, 0.55); }
+    .card.alert { border-color: rgba(239, 68, 68, 0.65); }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-family: var(--font-mono); font-size: 11px; font-weight: 800; }
+    .pill.ok { background: var(--green); color: #052e16; }
+    .pill.alert { background: var(--red); color: #fff; }
+
+    .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .f-chip {
+      padding: 7px 6px; border-radius: 8px; text-align: center; font-family: var(--font-mono);
+      font-size: 10.8px; font-weight: 700; border: 1px solid var(--border); background: var(--surface-elev);
+    }
+    .f-chip.stable { border-color: var(--green); color: var(--green); background: rgba(16, 185, 129, 0.10); }
+    .f-chip.drifted { border-color: var(--red); color: var(--red); background: rgba(239, 68, 68, 0.15); }
+
+    .bar-track {
+      height: 14px; border-radius: 999px; background: var(--surface-elev); border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 320ms var(--ease), background 320ms; }
+    .bar-mark { position: absolute; top: 0; bottom: 0; left: 30%; width: 2.5px; background: var(--amber); }
+
+    .metric-big { font-size: 1.7rem; font-weight: 800; font-family: var(--font-mono); }
+
+    .verdict-bar {
+      padding: 12px 18px; border-radius: 12px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1.5px solid var(--border);
+    }
+    .verdict-bar.ok { background: rgba(16, 185, 129, 0.12); border-color: var(--green); color: var(--green); }
+    .verdict-bar.alert { background: rgba(239, 68, 68, 0.14); border-color: var(--red); color: var(--red); }
+
+    /* View 2: Closed Loop */
+    .loop-steps { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-content: center; }
+    .l-card {
+      background: var(--surface-solid); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 16px; cursor: pointer; transition: all 200ms var(--ease);
+    }
+    .l-card.active { border-color: var(--cyan); box-shadow: 0 0 22px rgba(56, 189, 248, 0.22); transform: translateY(-2px); }
+    .l-num { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--cyan); }
+    .l-title { font-size: 14px; font-weight: 700; margin: 4px 0 6px; }
+    .l-desc { font-size: 12.2px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ico-evidently" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#EF4444"/><path d="M3.5 10.5 6.3 7.5 8.8 9.5 12.5 5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12.5" cy="5" r="1.2" fill="#FDE047"/></symbol>
+      <symbol id="ico-python" viewBox="0 0 16 16"><path d="M7.9 1C4.6 1 4.8 2.4 4.8 2.4v1.5h3.2v.5H3.5S1 4.1 1 7.6s2.1 3.4 2.1 3.4h1.3V9.3s-.1-2.1 2.1-2.1h3.5s2 0 2-1.9V2.9S12.3 1 7.9 1z" fill="#3776AB"/><path d="M8.1 15c3.3 0 3.1-1.4 3.1-1.4v-1.5H8v-.5h4.5s2.5.3 2.5-3.2-2.1-3.4-2.1-3.4h-1.3v1.7s.1 2.1-2.1 2.1H6s-2 0-2 1.9v2.4S3.7 15 8.1 15z" fill="#FFD43B"/></symbol>
+      <symbol id="ico-gha" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#2088FF"/><polygon points="6.5,5 11.5,8 6.5,11" fill="#fff"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="title">Episode 6 Finale: 3-Tier Evidently Drift &amp; Governed CT Loop</div>
+          <div class="sub">telco-churn-mlops (ep-06-drift-loop) · Santosh Analytics</div>
+        </div>
+        <div class="tools-strip">
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-evidently"/></svg>Evidently AI</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-python"/></svg>Python</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-gha"/></svg>GitHub Issues &amp; CT</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn active" id="tabMon" onclick="switchView('mon')">1. 3-Tier Simulator <kbd>1</kbd></button>
+        <button class="btn" id="tabLoop" onclick="switchView('loop')">2. Governed CT Loop <kbd>2</kbd></button>
+        <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" onclick="toggleHud()">HUD <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VIEW 1: 3-TIER SIMULATOR -->
+      <section id="view-mon" class="view active">
+        <div class="mode-bar">
+          <div class="mode-btns">
+            <button class="m-btn active clean" id="mb-clean" onclick="setMode('clean')">--mode clean (Healthy Baseline)</button>
+            <button class="m-btn" id="mb-cov" onclick="setMode('cov')">--mode covariate (4 Inputs Shifted, Labels Intact)</button>
+            <button class="m-btn" id="mb-drift" onclick="setMode('drift')">--mode drift (Covariate + Synthetic Concept Drift)</button>
+          </div>
+          <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">drift_share=0.30 · max_recall_drop=0.08 · min_samples=100</span>
+        </div>
+
+        <div class="tier-grid">
+          <div class="card ok" id="cT1">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3>Tier 1 · Input Data Drift</h3>
+              <span class="pill ok" id="pT1">HEALTHY</span>
+            </div>
+            <p style="font-size:12px;color:var(--muted);">Strictly 9 input columns · <code>DataDriftPreset(drift_share=0.30)</code></p>
+            <div class="feat-grid" id="featGrid"></div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11.5px;margin-bottom:4px;">
+                <span id="shareTxt">Drifted: 0 / 9 (0.00%)</span>
+                <span style="color:var(--amber);">Threshold: 30%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" id="shareFill" style="width:0%;background:var(--green)"></div><div class="bar-mark"></div></div>
+            </div>
+          </div>
+
+          <div class="card ok" id="cT2">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3>Tier 2 · Prediction Drift</h3>
+              <span class="pill ok" id="pT2">HEALTHY</span>
+            </div>
+            <p style="font-size:12px;color:var(--muted);">Separate Evidently check on <code>predicted_probability</code> (never diluted with 9 inputs)</p>
+            <div style="margin-top:10px;">
+              <div style="font-size:11.5px;color:var(--muted);">Mean Predicted Churn Probability (n=500)</div>
+              <div class="metric-big" id="avgProb">0.3755</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="t2Note">Matches holdout reference distribution cleanly.</div>
+            </div>
+          </div>
+
+          <div class="card ok" id="cT3">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3>Tier 3 · Delayed Labels</h3>
+              <span class="pill ok" id="pT3">HEALTHY</span>
+            </div>
+            <p style="font-size:12px;color:var(--muted);">Actual churn labels arrive ~30 days later (<code>n=500 ≥ 100</code>)</p>
+            <div style="margin-top:10px;">
+              <div style="font-size:11.5px;color:var(--muted);">Live Recall vs Holdout Reference (0.7540)</div>
+              <div class="metric-big" id="curRec">0.7480</div>
+              <div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;" id="dropTxt">Recall drop: 0.0060 (max allowed: 0.0800)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="verdict-bar ok" id="vBar">
+          <span id="vTxt">[ct-loop] should_retrain=False — All 3 tiers healthy; keep serving MODEL_VERSION=1.</span>
+          <span style="opacity:0.85;">Persisted to reports/monitoring/history.jsonl</span>
+        </div>
+      </section>
+
+      <!-- VIEW 2: CLOSED GOVERNED CT LOOP -->
+      <section id="view-loop" class="view">
+        <div class="loop-steps" id="loopSteps"></div>
+        <div class="verdict-bar ok" id="loopCmd" style="border-color:var(--cyan);color:var(--cyan);background:rgba(56,189,248,0.10);">
+          <span id="loopCmdTxt">$ uv run python -m telco_churn.monitoring.trigger_retrain --create-issue</span>
+          <button class="btn" onclick="stepLoop()" style="background:var(--cyan);color:#020617;border-color:var(--cyan);">Next Step →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const FEATURES = ["tenure", "MonthlyCharges", "TotalCharges", "Contract", "InternetService", "OnlineSecurity", "TechSupport", "PaymentMethod", "PaperlessBilling"];
+    const SHIFTED = new Set(["MonthlyCharges", "TotalCharges", "Contract", "PaymentMethod"]);
+
+    const MODES = {
+      clean: {
+        cls: "clean", drifted: new Set(), share: 0, t1: false, t2: false, t3: false,
+        prob: "0.3755", t2Note: "Matches holdout reference distribution cleanly.",
+        rec: "0.7480", drop: "Recall drop: 0.0060 (max allowed: 0.0800)",
+        verdict: "[ct-loop] should_retrain=False — All 3 tiers healthy; keep serving MODEL_VERSION=1."
+      },
+      cov: {
+        cls: "cov", drifted: SHIFTED, share: 44.44, t1: true, t2: true, t3: false,
+        prob: "0.5023", t2Note: "Significant upward shift in predicted churn probabilities!",
+        rec: "0.7420", drop: "Recall drop: 0.0120 (labels intact — pure covariate shift!)",
+        verdict: "[ct-loop] should_retrain=True — Tier 1 (4/9 = 44.4%) + Tier 2 shift detected; open GitHub Issue for review!"
+      },
+      drift: {
+        cls: "drift", drifted: SHIFTED, share: 44.44, t1: true, t2: true, t3: true,
+        prob: "0.5023", t2Note: "Significant upward shift in predicted churn probabilities!",
+        rec: "0.4737", drop: "Recall drop: 0.2803 > max 0.0800 (synthetic concept-drift alert!)",
+        verdict: "[ct-loop] should_retrain=True — ALL 3 TIERS ALERTING! Trigger --create-issue / --dispatch train.yml!"
+      }
+    };
+
+    function setMode(k) {
+      ["clean", "cov", "drift"].forEach(m => {
+        const b = document.getElementById("mb-" + m);
+        b.className = "m-btn" + (m === k ? ` active ${MODES[m].cls}` : "");
+      });
+      const d = MODES[k];
+      document.getElementById("featGrid").innerHTML = FEATURES.map(f =>
+        `<div class="f-chip ${d.drifted.has(f) ? 'drifted' : 'stable'}">${f}</div>`
+      ).join("");
+
+      const cnt = d.drifted.size;
+      document.getElementById("shareTxt").textContent = `Drifted: ${cnt} / 9 (${d.share.toFixed(2)}%)`;
+      const fill = document.getElementById("shareFill");
+      fill.style.width = `${d.share}%`;
+      fill.style.background = d.t1 ? "var(--red)" : "var(--green)";
+
+      const setCard = (cid, pid, alert) => {
+        document.getElementById(cid).className = "card " + (alert ? "alert" : "ok");
+        const p = document.getElementById(pid);
+        p.className = "pill " + (alert ? "alert" : "ok");
+        p.textContent = alert ? "ALERT" : "HEALTHY";
+      };
+      setCard("cT1", "pT1", d.t1);
+      setCard("cT2", "pT2", d.t2);
+      setCard("cT3", "pT3", d.t3);
+
+      document.getElementById("avgProb").textContent = d.prob;
+      document.getElementById("t2Note").textContent = d.t2Note;
+      document.getElementById("curRec").textContent = d.rec;
+      document.getElementById("dropTxt").textContent = d.drop;
+
+      const anyAlert = d.t1 || d.t2 || d.t3;
+      const vBar = document.getElementById("vBar");
+      vBar.className = "verdict-bar " + (anyAlert ? "alert" : "ok");
+      document.getElementById("vTxt").textContent = d.verdict;
+    }
+
+    const LOOP = [
+      { n: "STEP 1", t: "Production Serving (v1)", d: "FastAPI serves pinned MODEL_VERSION=1 with PII-free stdout JSON logs.", cmd: "$ MODEL_VERSION=1 uv run uvicorn telco_churn.api.app:app" },
+      { n: "STEP 2", t: "3-Tier Drift + Delayed Labels", d: "Evidently checks 9 inputs (drift_share=0.30) + pred drift; performance.py checks Recall drop.", cmd: "$ uv run python -m telco_churn.monitoring.drift && uv run python -m telco_churn.monitoring.performance" },
+      { n: "STEP 3", t: "Persist History & Verdict", d: "trigger_retrain.py appends timestamped verdict to reports/monitoring/history.jsonl.", cmd: "$ uv run python -m telco_churn.monitoring.trigger_retrain" },
+      { n: "STEP 4", t: "Human-in-the-Loop Issue", d: "--create-issue opens a GitHub Issue so an ML engineer verifies root cause (bug vs market shift).", cmd: "$ uv run python -m telco_churn.monitoring.trigger_retrain --create-issue" },
+      { n: "STEP 5", t: "CT Pipeline (train.yml + CML)", d: "dvc repro retrains on fresh data, enforces @champion gate, and posts CML PR metrics + SHAP.", cmd: "$ gh workflow run train.yml" },
+      { n: "STEP 6", t: "Approved CD Release (v2)", d: "Human approves production environment -> release.yml deploys GHCR SHA + MODEL_VERSION=2 + /ready check!", cmd: "$ gh workflow run release.yml -f model_version=2" }
+    ];
+    let curLoop = 0;
+    function renderLoop() {
+      document.getElementById("loopSteps").innerHTML = LOOP.map((s, i) => `
+        <div class="l-card ${i === curLoop ? 'active' : ''}" onclick="curLoop=${i};renderLoop();">
+          <div class="l-num">${s.n}</div>
+          <div class="l-title">${s.t}</div>
+          <div class="l-desc">${s.d}</div>
+        </div>
+      `).join("");
+      document.getElementById("loopCmdTxt").textContent = LOOP[curLoop].cmd;
+    }
+    function stepLoop() { curLoop = (curLoop + 1) % LOOP.length; renderLoop(); }
+
+    function switchView(v) {
+      document.getElementById("view-mon").classList.toggle("active", v === "mon");
+      document.getElementById("view-loop").classList.toggle("active", v === "loop");
+      document.getElementById("tabMon").classList.toggle("active", v === "mon");
+      document.getElementById("tabLoop").classList.toggle("active", v === "loop");
+    }
+    function toggleTheme() {
+      const r = document.documentElement;
+      const next = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      r.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+    }
+    function toggleHud() {
+      document.body.classList.toggle("hud-hidden");
+      document.getElementById("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "1") switchView("mon");
+      else if (e.key === "2") switchView("loop");
+      else if (e.key === "d" || e.key === "D") toggleTheme();
+      else if (e.key === "h" || e.key === "H") toggleHud();
+    });
+
+    setMode("clean");
+    renderLoop();
+  </script>
+</body>
+</html>
