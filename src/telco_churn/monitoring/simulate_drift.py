@@ -25,6 +25,7 @@ def _load_scoring_model(params: ParamsConfig) -> tuple[Any, float]:
     client = MlflowClient(tracking_uri=uri)
     model_name = params.serving.model_name
 
+    # Prefer explicit pinned MODEL_VERSION; fall back to @champion for local demos
     if env.model_version is not None:
         mv = client.get_model_version(model_name, str(env.model_version))
         model_uri = f"models:/{model_name}/{env.model_version}"
@@ -66,6 +67,7 @@ def simulate_production_batch(
 
         sample["TotalCharges"] = np.round(sample["tenure"] * sample["MonthlyCharges"], 2)
 
+    # Score with the live model pipeline when available, or shift cached probs in unit tests
     if pipeline is not None:
         probs = np.asarray(pipeline.predict_proba(sample[list(ALL_FEATURES)])[:, 1], dtype=float)
     else:

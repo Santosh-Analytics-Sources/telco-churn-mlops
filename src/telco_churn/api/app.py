@@ -39,6 +39,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # Load the exact pinned MODEL_VERSION once at startup (unless injected by tests)
         configure_logging()
         if not state_predictor.is_ready and state_predictor.load_error is None:
             state_predictor.load_pinned_model(cfg, load_env())
@@ -62,6 +63,7 @@ def create_app(
     app.state.predictor = state_predictor
 
     def _require_ready() -> ModelPredictor:
+        """Fail closed with HTTP 503 whenever the pinned model artifact is unavailable."""
         pred: ModelPredictor = app.state.predictor
         if not pred.is_ready:
             raise HTTPException(
@@ -72,10 +74,12 @@ def create_app(
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
+        # Liveness probe: process is running (does not guarantee a loaded model)
         return HealthResponse(status="ok")
 
     @app.get("/ready", response_model=ReadyResponse)
     def ready() -> ReadyResponse:
+        # Readiness probe: used by Docker/Render to verify model + version lineage
         pred = _require_ready()
         assert pred.model_version is not None and pred.threshold is not None
         return ReadyResponse(
@@ -121,6 +125,7 @@ def create_app(
         start = time.perf_counter()
         request_id = str(uuid.uuid4())
 
+        # Read at most max_bytes + 1 so oversized uploads fail fast without exhausting RAM
         max_bytes = cfg.serving.max_upload_mb * 1024 * 1024
         raw_bytes = file.file.read(max_bytes + 1)
         if len(raw_bytes) > max_bytes:
@@ -149,6 +154,7 @@ def create_app(
                 detail=f"CSV missing required feature columns: {missing}",
             )
 
+        # Validate every row against the shared 9-feature Pydantic contract before scoring
         try:
             for record in df[list(ALL_FEATURES)].to_dict(orient="records"):
                 CustomerFeatures.model_validate(record)
@@ -164,6 +170,7 @@ def create_app(
             batch_size=len(scored),
         )
 
+        # Stream scored CSV back as a downloadable attachment with correlation ID header
         buf = io.StringIO()
         scored.to_csv(buf, index=False)
         buf.seek(0)

@@ -16,6 +16,7 @@ from telco_churn.contracts.features import ALLOWED_CATEGORIES
 
 
 def _base_feature_columns() -> dict[str, pa.Column]:
+    # Shared column rules reused by strict raw, pipeline raw, and post-clean schemas
     cols: dict[str, pa.Column] = {
         "tenure": pa.Column(int, checks=pa.Check.ge(0), nullable=False, coerce=True),
         "MonthlyCharges": pa.Column(float, checks=pa.Check.ge(0.0), nullable=False, coerce=True),
@@ -42,9 +43,11 @@ def _check_total_charges_pipeline_rule(df: pd.DataFrame) -> bool:
     raw_tc = df["TotalCharges"].astype("string").str.strip()
     is_blank = raw_tc.isna() | (raw_tc == "")
 
+    # Fail if any active customer (tenure > 0) is missing TotalCharges
     if bool((is_blank & (df["tenure"] > 0)).any()):
         return False
 
+    # Every non-blank TotalCharges value must parse to a non-negative float
     non_blank = raw_tc[~is_blank]
     parsed = pd.to_numeric(non_blank, errors="coerce")
     return not bool(parsed.isna().any() or (parsed < 0.0).any())
@@ -80,6 +83,7 @@ def build_clean_schema() -> pa.DataFrameSchema:
 
 def validate_raw_df(df: pd.DataFrame, mode: Literal["strict", "pipeline"]) -> pd.DataFrame:
     """Validate raw dataframe in strict (demo) or pipeline mode."""
+    # lazy=True collects all failing rows/checks at once instead of stopping at the first error
     schema = build_raw_strict_schema() if mode == "strict" else build_raw_pipeline_schema()
     return schema.validate(df, lazy=True)
 

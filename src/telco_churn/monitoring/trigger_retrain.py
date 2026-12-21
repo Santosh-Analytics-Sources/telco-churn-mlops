@@ -21,6 +21,7 @@ def evaluate_monitoring_verdict(
     t1 = drift_verdict.get("tier_1_data_drift", {})
     t2 = drift_verdict.get("tier_2_prediction_drift", {})
 
+    # Any triggered tier (input drift, prediction drift, or Recall drop) recommends retraining
     if t1.get("drift_detected"):
         reasons.append(
             f"Tier 1 data drift: {t1.get('drifted_feature_count')}/{t1.get('total_features')} "
@@ -92,11 +93,13 @@ def run_trigger(
     perf_report = json.loads((monitoring_dir / "perf_report.json").read_text(encoding="utf-8"))
     verdict = evaluate_monitoring_verdict(drift_verdict, perf_report)
 
+    # Append every run as JSONL so teams have an auditable monitoring history over time
     history_path = monitoring_dir / "history.jsonl"
     with history_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(verdict) + "\n")
 
     print(f"[ct-loop] should_retrain={verdict['should_retrain']} | reasons={verdict['reasons']}")
+    # Dry-run by default; require explicit --create-issue or --dispatch to call GitHub API
     if verdict["should_retrain"] and (dispatch or create_issue):
         repo = os.getenv("GITHUB_REPOSITORY", "")
         token = os.getenv("GITHUB_TOKEN", "")

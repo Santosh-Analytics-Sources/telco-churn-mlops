@@ -46,6 +46,7 @@ def test_train_workflow_runs_dvc_repro_and_cml() -> None:
 
 
 def test_release_workflow_resolves_immutable_model_version_and_smoke_tests_render() -> None:
+    # Guard against secrets-in-if syntax bug and enforce GHCR + /ready version verification
     wf = _load_yaml(".github/workflows/release.yml")
     text = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
     # PyYAML parses unquoted 'on:' as boolean True
@@ -60,6 +61,7 @@ def test_release_workflow_resolves_immutable_model_version_and_smoke_tests_rende
 
 
 def test_render_blueprint_defines_api_and_ui_without_hardcoded_secrets() -> None:
+    # Blueprint must deploy prebuilt GHCR images, probe /ready, and keep secrets sync: false
     render = _load_yaml("render.yaml")
     names = {svc["name"] for svc in render["services"]}
     assert names == {"telco-churn-api", "telco-churn-ui"}

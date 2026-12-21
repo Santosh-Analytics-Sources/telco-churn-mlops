@@ -39,6 +39,7 @@ def _sample_raw_df() -> pd.DataFrame:
 
 
 def test_strict_validation_catches_blank_total_charges_trap() -> None:
+    # Strict mode must reject the whitespace TotalCharges row visibly
     df = _sample_raw_df()
     with pytest.raises((SchemaError, SchemaErrors)):
         validate_raw_df(df, mode="strict")
@@ -51,6 +52,7 @@ def test_pipeline_validation_allows_blank_only_when_tenure_zero() -> None:
 
 
 def test_pipeline_validation_rejects_blank_when_tenure_positive() -> None:
+    # Blank TotalCharges is illegal once a customer has tenure > 0
     df = _sample_raw_df()
     df.loc[1, "TotalCharges"] = " "
     with pytest.raises((SchemaError, SchemaErrors)):
@@ -65,6 +67,7 @@ def test_pipeline_validation_rejects_duplicate_customer_id() -> None:
 
 
 def test_clean_coerces_zero_tenure_and_passes_strict_post_clean_gate() -> None:
+    # Cleaning must drop customerID, coerce blank tenure==0 to 0.0, and map Churn to 0/1
     params = load_params(Path("params.yaml"))
     cleaned = clean_dataframe(_sample_raw_df(), params)
 

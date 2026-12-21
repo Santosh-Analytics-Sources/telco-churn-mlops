@@ -17,6 +17,7 @@ REQUIRED_RAW_COLUMNS = {"customerID", "SeniorCitizen", "Churn", *ALL_FEATURES}
 
 
 def _sha256(path: Path) -> str:
+    # Stream in 64 KB chunks to compute deterministic checksums without loading into RAM
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(65536), b""):
@@ -25,6 +26,7 @@ def _sha256(path: Path) -> str:
 
 
 def _verify_raw_csv(path: Path) -> tuple[int, int]:
+    # Read TotalCharges as string so blank whitespace rows don't silently fail parsing here
     df = pd.read_csv(path, dtype={"TotalCharges": "string"})
     missing = REQUIRED_RAW_COLUMNS - set(df.columns)
     if missing:
@@ -41,6 +43,7 @@ def ingest_raw_data(
     timeout_sec: float = 30.0,
 ) -> Path:
     """Download or copy IBM Telco Customer Churn CSV and verify its schema."""
+    # Write to a temp file first, verify schema, then atomically replace target CSV
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_suffix(".csv.tmp")
 

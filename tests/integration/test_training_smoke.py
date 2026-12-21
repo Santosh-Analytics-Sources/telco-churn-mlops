@@ -15,6 +15,7 @@ from telco_churn.models.threshold import select_oof_threshold
 
 
 def _synthetic_telco(n: int = 160, seed: int = 42) -> tuple[pd.DataFrame, np.ndarray]:
+    # Generate a fast synthetic dataset whose churn signal mirrors Telco contract/tenure trends
     rng = np.random.default_rng(seed)
     tenure = rng.integers(1, 72, size=n)
     monthly = rng.uniform(25.0, 110.0, size=n)
@@ -62,6 +63,7 @@ def test_dummy_trap_vs_logreg_vs_lightgbm_smoke() -> None:
     thr = select_oof_threshold(y_te, lgbm_probs, target_recall=0.65, min_precision=0.35)
     lgbm_m = compute_classification_metrics(y_te, lgbm_probs, thr.threshold)
 
+    # Verify Dummy has 0% churn recall while both LogReg and LightGBM beat Dummy on PR-AUC
     assert dummy_m["recall"] == 0.0
     assert logreg_m["pr_auc"] > dummy_m["pr_auc"]
     assert lgbm_m["pr_auc"] > dummy_m["pr_auc"]

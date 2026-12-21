@@ -29,6 +29,7 @@ def clean_dataframe(df: pd.DataFrame, params: ParamsConfig) -> pd.DataFrame:
             "with tenure > 0."
         )
 
+    # Preserve historical TotalCharges for active rows; coerce only tenure==0 blanks to 0.0
     cleaned.loc[is_blank & (cleaned["tenure"] == 0), "TotalCharges"] = "0.0"
     cleaned["TotalCharges"] = pd.to_numeric(cleaned["TotalCharges"], errors="raise").astype(float)
     cleaned["tenure"] = cleaned["tenure"].astype(int)
@@ -46,6 +47,7 @@ def clean_dataframe(df: pd.DataFrame, params: ParamsConfig) -> pd.DataFrame:
     for col in params.features.categorical_cols:
         cleaned[col] = cleaned[col].astype(str)
 
+    # Enforce strict post-clean gate (zero nulls, exact schema) before writing Parquet
     return validate_clean_df(cleaned)
 
 

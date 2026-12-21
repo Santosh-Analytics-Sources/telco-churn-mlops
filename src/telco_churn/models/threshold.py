@@ -38,14 +38,17 @@ def select_oof_threshold(
     if len(thresholds) == 0:
         return _eval_fallback(y_arr, p_arr, fallback_threshold)
 
-    # precision_recall_curve returns N+1 precisions/recalls for N thresholds
+    # precision_recall_curve returns N+1 precisions/recalls for N thresholds; drop trailing point
     prec = precisions[:-1]
     rec = recalls[:-1]
+    # Dual constraint prevents gaming recall by predicting Churn=1 for every customer
     valid_mask = (rec >= target_recall) & (prec >= min_precision)
 
+    # Fall back safely if no threshold satisfies both business constraints simultaneously
     if not np.any(valid_mask):
         return _eval_fallback(y_arr, p_arr, fallback_threshold)
 
+    # Among all valid thresholds, pick the one maximizing F1 balance
     valid_idx = np.flatnonzero(valid_mask)
     denom = prec[valid_idx] + rec[valid_idx]
     f1s = np.where(denom > 0.0, 2.0 * prec[valid_idx] * rec[valid_idx] / denom, 0.0)
@@ -65,6 +68,7 @@ def _eval_fallback(
     p_arr: np.ndarray,
     fallback_threshold: float,
 ) -> ThresholdResult:
+    """Evaluate metrics at the configured fallback cutoff when constraints are infeasible."""
     preds = (p_arr >= fallback_threshold).astype(int)
     return ThresholdResult(
         threshold=round(float(fallback_threshold), 4),

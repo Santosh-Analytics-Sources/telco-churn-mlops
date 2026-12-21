@@ -20,6 +20,7 @@ def normalize_api_url(raw_url: str) -> str:
     url = raw_url.strip().rstrip("/")
     if not url:
         return "http://localhost:8000"
+    # Render blueprints pass internal host:port without a scheme; prepend http:// safely
     if not url.startswith(("http://", "https://")):
         return f"http://{url}"
     return url
@@ -29,6 +30,7 @@ API_BASE_URL = normalize_api_url(os.getenv("API_BASE_URL", "http://localhost:800
 
 
 def _render_risk_gauge(probability: float, risk_band: str, threshold: float) -> go.Figure:
+    """Build a Plotly churn risk gauge marking LOW/MEDIUM/HIGH bands and the OOF cutoff."""
     colors = {"LOW": "#2ecc71", "MEDIUM": "#f39c12", "HIGH": "#e74c3c"}
     fig = go.Figure(
         go.Indicator(
@@ -56,6 +58,7 @@ def _render_risk_gauge(probability: float, risk_band: str, threshold: float) -> 
 
 
 def _sidebar_customer_inputs() -> dict[str, Any]:
+    """Collect all 9 contract features from the sidebar with explicit TotalCharges mode."""
     st.sidebar.header("Customer Profile (All 9 Features)")
     contract = st.sidebar.selectbox("Contract", ALLOWED_CATEGORIES["Contract"])
     tenure = st.sidebar.slider("Tenure (months)", min_value=0, max_value=72, value=6)
@@ -63,6 +66,7 @@ def _sidebar_customer_inputs() -> dict[str, Any]:
         "MonthlyCharges ($)", min_value=0.0, max_value=250.0, value=85.0, step=1.0
     )
 
+    # Offer estimation convenience while clearly allowing actual historical TotalCharges
     derived_total = derive_total_charges(int(tenure), float(monthly))
     use_estimate = st.sidebar.checkbox(
         "Estimate TotalCharges (tenure x MonthlyCharges)",
@@ -109,6 +113,7 @@ def main() -> None:
     payload = _sidebar_customer_inputs()
     tab_single, tab_batch = st.tabs(["Single Customer Risk Gauge", "Batch CSV Scoring"])
 
+    # Delegate all scoring to FastAPI so Streamlit never loads ML artifacts directly
     with tab_single:
         if st.button("Score Customer", type="primary"):
             try:

@@ -96,6 +96,7 @@ def test_mlflow_sqlite_register_resolve_load_and_protect_champion(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Isolate an ephemeral SQLite MLflow registry inside pytest's tmp_path
     tracking_uri = f"sqlite:///{tmp_path.as_posix()}/mlflow.db"
     monkeypatch.setenv("MLFLOW_TRACKING_URI", tracking_uri)
     monkeypatch.setenv("MODEL_VERSION", "1")
@@ -119,6 +120,7 @@ def test_mlflow_sqlite_register_resolve_load_and_protect_champion(
     card_path = tmp_path / "MODEL_CARD.md"
     _write_eval_artifacts(eval_dir, run_id_v1, pr_auc=0.67)
 
+    # First strong model passes all floors and becomes @champion v1
     res_v1 = run_register(params, eval_dir=eval_dir, model_card_path=card_path)
     assert res_v1["version"] == "1"
     assert res_v1["alias"] == "champion"

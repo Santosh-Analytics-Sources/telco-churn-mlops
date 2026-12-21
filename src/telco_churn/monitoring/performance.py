@@ -19,6 +19,7 @@ def evaluate_delayed_performance(
     params: ParamsConfig,
 ) -> dict[str, Any]:
     """Compute delayed-label Recall/Precision/F1/PR-AUC and flag drops > max_recall_drop."""
+    # Guard against noisy Recall alerts when too few delayed labels have matured
     n_samples = len(delayed_df)
     min_samples = params.monitoring.min_samples_for_evaluation
     if n_samples < min_samples:
@@ -35,6 +36,7 @@ def evaluate_delayed_performance(
         y_prob=delayed_df["predicted_probability"].astype(float),
         threshold=threshold,
     )
+    # Positive recall_drop means live Recall degraded below the holdout baseline
     ref_recall = float(reference_metrics["recall"])
     cur_recall = float(current_metrics["recall"])
     recall_drop = round(ref_recall - cur_recall, 4)

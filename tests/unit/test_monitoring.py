@@ -49,6 +49,7 @@ def _synthetic_reference(n: int = 400, seed: int = 42) -> pd.DataFrame:
 
 
 def test_clean_simulation_does_not_trigger_data_drift() -> None:
+    # In-distribution clean traffic must stay below the explicit drift_share=0.30 gate
     params = load_params(Path("params.yaml"))
     ref_df = _synthetic_reference(400)
     cur_df, _ = simulate_production_batch(ref_df, mode="clean", n_samples=350, seed=42)
@@ -60,6 +61,7 @@ def test_clean_simulation_does_not_trigger_data_drift() -> None:
 
 
 def test_four_feature_drift_clears_030_threshold_and_flags_retrain() -> None:
+    # 4/9 shifted features (~44.4% >= 30%) must trigger Tier 1, Tier 2, and Tier 3 alerts
     params = load_params(Path("params.yaml"))
     ref_df = _synthetic_reference(400)
     cur_df, delayed_df = simulate_production_batch(ref_df, mode="drift", n_samples=350, seed=42)
@@ -90,6 +92,7 @@ def test_delayed_performance_skips_below_min_samples() -> None:
 
 
 def test_covariate_mode_shifts_inputs_without_flipping_labels() -> None:
+    # Covariate mode tests pure input drift while preserving ground-truth Churn labels
     params = load_params(Path("params.yaml"))
     ref_df = _synthetic_reference(400)
     clean_cur, clean_delayed = simulate_production_batch(ref_df, mode="clean", n_samples=350)

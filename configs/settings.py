@@ -16,6 +16,7 @@ DEFAULT_RAW_DATA_URL = (
 
 
 class _StrictModel(BaseModel):
+    # Reject unknown keys so typos or static classification_threshold fail fast
     model_config = ConfigDict(extra="forbid")
 
 
@@ -57,12 +58,14 @@ class RiskBandsConfig(_StrictModel):
 
     @model_validator(mode="after")
     def _validate_order(self) -> RiskBandsConfig:
+        # Ensure LOW < MEDIUM < HIGH thresholds stay strictly ordered
         if self.low_max >= self.medium_max:
             raise ValueError("risk_bands.low_max must be strictly less than medium_max")
         return self
 
 
 class EvaluationConfig(_StrictModel):
+    # Policy-driven OOF threshold config (never hardcode a static 0.50 cutoff)
     primary_metric: Literal["average_precision", "roc_auc", "f1"]
     threshold_strategy: Literal["target_recall"]
     target_recall: float = Field(gt=0.0, lt=1.0)
@@ -128,6 +131,7 @@ def load_params(path: Path = Path("params.yaml")) -> ParamsConfig:
     """Load and validate params.yaml into a strongly typed ParamsConfig."""
     with path.open("r", encoding="utf-8") as handle:
         raw = yaml.safe_load(handle)
+    # Validate every section upfront before running any pipeline stage
     return ParamsConfig.model_validate(raw)
 
 

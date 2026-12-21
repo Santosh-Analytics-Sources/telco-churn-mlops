@@ -17,12 +17,14 @@ def split_dataframe(
     seed: int,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Perform stratified holdout split and assert zero index overlap."""
+    # Stratify on Churn so train and locked holdout preserve the exact ~26.5% positive rate
     train_df, test_df = train_test_split(
         df,
         test_size=test_size,
         random_state=seed,
         stratify=df[target_col],
     )
+    # Defensive check guaranteeing zero row overlap between splits
     overlap = set(train_df.index).intersection(test_df.index)
     if overlap:
         raise RuntimeError(f"Data leakage detected: {len(overlap)} overlapping indices.")

@@ -34,6 +34,7 @@ def evaluate_drift(
         html_out.parent.mkdir(parents=True, exist_ok=True)
         data_report.save_html(str(html_out))
 
+    # Extract dataset-level verdict and per-feature drift flags from Evidently's JSON payload
     data_dict = data_report.as_dict()
     summary_res = data_dict["metrics"][0]["result"]
     table_res = data_dict["metrics"][1]["result"]["drift_by_columns"]
@@ -49,6 +50,7 @@ def evaluate_drift(
     pred_drift_detected = False
     pred_drift_score: float | None = None
     if params.monitoring.prediction_drift_enabled:
+        # Single-column preset avoids diluting prediction drift across 9 input features
         pred_report = Report(metrics=[DataDriftPreset(columns=["predicted_probability"])])
         pred_report.run(
             reference_data=reference_df[["predicted_probability"]],

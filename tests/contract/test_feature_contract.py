@@ -18,6 +18,7 @@ from telco_churn.contracts.features import (
 
 
 def test_feature_contract_matches_params_yaml_exactly() -> None:
+    # Prevent train-serve drift by enforcing exact order & count match with params.yaml
     params = load_params(Path("params.yaml"))
 
     assert len(ALL_FEATURES) == 9
@@ -53,6 +54,7 @@ def test_customer_features_rejects_unknown_fields_and_bad_categories() -> None:
         "PaymentMethod": "Mailed check",
         "PaperlessBilling": "No",
     }
+    # Reject excluded demographics (extra='forbid') and invalid category labels
     with pytest.raises(ValidationError):
         CustomerFeatures.model_validate({**base, "gender": "Female"})
 

@@ -20,6 +20,7 @@ from telco_churn.models.threshold import select_oof_threshold
 
 
 def test_oof_threshold_respects_recall_and_precision_floors() -> None:
+    # Feasible OOF curve should find a cutoff meeting both recall and precision constraints
     y_true = np.array([1, 1, 1, 1, 0, 0, 0, 0, 0, 0])
     y_prob = np.array([0.92, 0.81, 0.68, 0.25, 0.55, 0.40, 0.30, 0.20, 0.10, 0.05])
 
@@ -36,6 +37,7 @@ def test_oof_threshold_respects_recall_and_precision_floors() -> None:
 
 
 def test_oof_threshold_falls_back_when_precision_floor_unreachable() -> None:
+    # Inverted probabilities make constraints impossible -> must return fallback_threshold
     y_true = np.array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     y_prob = np.array([0.10, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40, 0.30, 0.20, 0.05])
 
@@ -70,6 +72,7 @@ def test_slice_audit_computes_recall_and_fpr_per_slice() -> None:
 
 
 def test_promotion_gate_blocks_weak_candidate_and_protects_champion() -> None:
+    # Candidate must clear all 3 floors AND beat @champion by >= min_improvement (0.005)
     promo = PromotionConfig(
         min_pr_auc=0.63,
         min_recall=0.65,

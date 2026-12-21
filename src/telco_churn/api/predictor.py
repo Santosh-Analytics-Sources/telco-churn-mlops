@@ -41,6 +41,7 @@ class ModelPredictor:
 
     def load_pinned_model(self, params: ParamsConfig, env: EnvSettings) -> None:
         """Load exact models:/<model_name>/<MODEL_VERSION> artifact; never fall back to a stub."""
+        # Fail closed when MODEL_VERSION is omitted so /ready returns 503 instead of a stub
         if env.model_version is None:
             self.load_error = (
                 "MODEL_VERSION env var is not set. Resolve @champion to an integer "
@@ -55,6 +56,7 @@ class ModelPredictor:
 
         try:
             client = MlflowClient(tracking_uri=uri)
+            # Fetch exact immutable integer version and its persisted OOF threshold tag
             mv = client.get_model_version(name=model_name, version=version_str)
             raw_thr = mv.tags.get("threshold")
             if raw_thr is None:
@@ -68,12 +70,14 @@ class ModelPredictor:
             self.load_error = None
             self._init_explainer(loaded)
         except Exception as exc:
+            # Clear state on failure so readiness probes stay fail-closed (HTTP 503)
             self.pipeline = None
             self.model_version = None
             self.threshold = None
             self.load_error = f"Failed to load {model_name} v{version_str}: {exc}"
 
     def _init_explainer(self, pipeline: Pipeline) -> None:
+        """Build a TreeExplainer once at startup; fall back cleanly for non-tree estimators."""
         try:
             preprocessor = pipeline.named_steps["preprocessor"]
             model = pipeline.named_steps["model"]
@@ -84,11 +88,13 @@ class ModelPredictor:
             self._feature_names = []
 
     def _compute_top_drivers(self, row_df: pd.DataFrame, top_k: int = 5) -> list[TopDriver]:
+        """Return top-K signed local SHAP impacts for a single scored customer row."""
         if self.pipeline is None or self._explainer is None:
             return []
         try:
             X_trans = self.pipeline.named_steps["preprocessor"].transform(row_df)
             raw_vals = self._explainer.shap_values(X_trans)
+            # Handle SHAP return shape differences across versions (list vs 3D vs 2D)
             if isinstance(raw_vals, list):
                 vals = np.asarray(raw_vals[1], dtype=float)[0]
             else:
@@ -111,6 +117,7 @@ class ModelPredictor:
         if not self.is_ready or self.pipeline is None or self.threshold is None:
             raise RuntimeError(self.load_error or "Model is not loaded.")
 
+        # Reindex to canonical ALL_FEATURES order to enforce strict train/serve parity
         row_df = pd.DataFrame([features.model_dump()])[list(ALL_FEATURES)]
         prob = float(self.pipeline.predict_proba(row_df)[0, 1])
         predicted = prob >= self.threshold

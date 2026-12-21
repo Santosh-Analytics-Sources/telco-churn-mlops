@@ -32,6 +32,7 @@ def _sample_payload() -> dict[str, object]:
 
 
 def _ready_predictor() -> ModelPredictor:
+    # Build a tiny in-memory sklearn Pipeline so API tests run without MLflow I/O
     rows = [
         _sample_payload(),
         {
@@ -53,6 +54,7 @@ def _ready_predictor() -> ModelPredictor:
 
 
 def test_fail_closed_when_model_not_loaded_and_no_train_endpoint() -> None:
+    # Unloaded service must keep /health 200 but fail /ready & /predict with 503 (no /train)
     unloaded = ModelPredictor(load_error="MODEL_VERSION not set")
     app = create_app(params=load_params(Path("params.yaml")), predictor=unloaded)
 
@@ -84,6 +86,7 @@ def test_predict_and_invalid_payload_return_expected_contracts() -> None:
         assert body["threshold"] == 0.5124
         assert "request_id" in body and "timestamp_utc" in body
 
+        # Invalid category must trigger FastAPI/Pydantic HTTP 422
         bad = client.post("/predict", json={**_sample_payload(), "Contract": "Weekly"})
         assert bad.status_code == 422
 

@@ -22,6 +22,7 @@ def evaluate_promotion_gate(
     current_champion_pr_auc: float | None = None,
 ) -> tuple[bool, list[str]]:
     """Return (passed, reasons) against absolute metric floors and champion improvement delta."""
+    # Enforce 3 absolute quality floors + relative improvement over existing @champion
     reasons: list[str] = []
     if candidate_metrics["pr_auc"] < promotion.min_pr_auc:
         reasons.append(f"PR-AUC {candidate_metrics['pr_auc']:.4f} < floor {promotion.min_pr_auc}")
@@ -46,6 +47,7 @@ def _get_current_champion_pr_auc(
     model_name: str,
     alias: str,
 ) -> tuple[str | None, float | None]:
+    """Fetch existing @champion version and its tagged PR-AUC (None on first registration)."""
     try:
         mv = client.get_model_version_by_alias(model_name, alias)
     except MlflowException:
@@ -146,6 +148,7 @@ def run_register(
     mv = mlflow.register_model(model_uri=metrics["model_uri"], name=model_name)
     lgb = metrics["lightgbm"]
 
+    # Persist holdout metrics & OOF threshold as version tags so FastAPI loads them at startup
     client.set_model_version_tag(model_name, mv.version, "pr_auc", str(lgb["pr_auc"]))
     client.set_model_version_tag(model_name, mv.version, "recall", str(lgb["recall"]))
     client.set_model_version_tag(model_name, mv.version, "precision", str(lgb["precision"]))
@@ -153,6 +156,7 @@ def run_register(
         model_name, mv.version, "threshold", str(metrics["selected_threshold"])
     )
 
+    # Promote to @champion only if all 4 rules pass; otherwise quarantine as @challenger
     passed, reasons = evaluate_promotion_gate(lgb, params.promotion, champ_pr_auc)
     assigned_alias = champion_alias if passed else "challenger"
     client.set_registered_model_alias(model_name, assigned_alias, mv.version)

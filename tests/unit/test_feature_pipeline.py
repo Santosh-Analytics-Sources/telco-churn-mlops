@@ -61,6 +61,7 @@ def _sample_feature_df() -> pd.DataFrame:
 
 
 def test_preprocessor_uses_only_canonical_9_features_and_drops_audit_cols() -> None:
+    # remainder='drop' must exclude audit-only SeniorCitizen from the encoded matrix
     params = load_params(Path("params.yaml"))
     df = _sample_feature_df()
     preprocessor = build_preprocessor(
@@ -78,6 +79,7 @@ def test_preprocessor_uses_only_canonical_9_features_and_drops_audit_cols() -> N
 
 
 def test_preprocessor_handles_unseen_categories_and_missing_values() -> None:
+    # Serving-time unseen categories and NaNs must degrade cleanly to finite arrays
     train_df = _sample_feature_df()
     preprocessor = build_preprocessor()
     preprocessor.fit(train_df[list(ALL_FEATURES)])

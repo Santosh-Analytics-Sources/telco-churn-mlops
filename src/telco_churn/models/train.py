@@ -8,6 +8,7 @@ from typing import Any
 
 import matplotlib
 
+# Headless backend for non-interactive CI/container plotting
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import mlflow
@@ -45,6 +46,7 @@ def _save_shap_bar_plot(
     X_trans = preprocessor.transform(X_sample)
     feature_names = get_feature_names(preprocessor)
 
+    # Normalize SHAP output across versions (list of 2 arrays, 3D tensor, or 2D class-1 matrix)
     explainer = shap.TreeExplainer(model)
     raw_values = explainer.shap_values(X_trans)
     if isinstance(raw_values, list):
@@ -89,6 +91,7 @@ def run_train_eval(
     target_col = params.data.target_col
     X_train, y_train = train_df[feature_cols], train_df[target_col].astype(int)
     X_test, y_test = test_df[feature_cols], test_df[target_col].astype(int)
+    # Load the OOF-derived operating threshold (never fitted on test_df)
     threshold = float(best_cfg["threshold"])
 
     # 1. Dummy baseline (exposes ~73% accuracy trap with 0% churn recall)
@@ -179,6 +182,7 @@ def run_train_eval(
             },
             "model_metadata.json",
         )
+        # Cloudpickle avoids MLflow 3 skops untrusted numpy.dtype errors on sklearn Pipelines
         mlflow.sklearn.log_model(
             lgbm_pipe,
             artifact_path="model",

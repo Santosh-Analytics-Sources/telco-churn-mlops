@@ -23,12 +23,14 @@ def build_preprocessor(
     so imputation statistics, scaler means/stds, and encoder categories never leak
     from validation or holdout folds.
     """
+    # Numeric features: median imputation resists outliers; StandardScaler helps LogReg converge
     numeric_pipeline = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median")),
             ("scaler", StandardScaler()),
         ]
     )
+    # Categorical features: ignore unseen categories at serving time instead of crashing
     categorical_pipeline = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="most_frequent")),
@@ -39,6 +41,7 @@ def build_preprocessor(
         ]
     )
 
+    # Drop any non-contract columns (e.g. customerID, demographics) so only the 9 features enter
     return ColumnTransformer(
         transformers=[
             ("num", numeric_pipeline, list(numeric_cols)),
@@ -55,6 +58,7 @@ def build_model_pipeline(
     categorical_cols: Sequence[str] = CATEGORICAL_FEATURES,
 ) -> Pipeline:
     """Wrap a fresh unfitted preprocessor and estimator into a single sklearn Pipeline."""
+    # Fresh unfitted preprocessor per pipeline instance guarantees fold-isolated fitting
     preprocessor = build_preprocessor(
         numeric_cols=numeric_cols,
         categorical_cols=categorical_cols,

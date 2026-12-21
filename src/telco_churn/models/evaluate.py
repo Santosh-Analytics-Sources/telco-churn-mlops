@@ -8,6 +8,7 @@ from typing import Any
 
 import matplotlib
 
+# Use headless Agg backend so PNG plots render cleanly in CI/Docker without a display
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,6 +39,7 @@ def compute_classification_metrics(
     p_arr = np.asarray(y_prob, dtype=float)
     y_pred = (p_arr >= threshold).astype(int)
 
+    # Guard ROC-AUC on single-class edge slices where roc_auc_score raises ValueError
     roc_auc = float(roc_auc_score(y_arr, p_arr)) if len(np.unique(y_arr)) > 1 else 0.0
     return {
         "pr_auc": round(float(average_precision_score(y_arr, p_arr)), 4),
@@ -46,6 +48,7 @@ def compute_classification_metrics(
         "precision": round(float(precision_score(y_arr, y_pred, zero_division=0)), 4),
         "f1": round(float(f1_score(y_arr, y_pred, zero_division=0)), 4),
         "accuracy": round(float(accuracy_score(y_arr, y_pred)), 4),
+        # Brier score measures probability calibration quality (lower is better)
         "brier_score": round(float(brier_score_loss(y_arr, p_arr)), 4),
         "threshold": round(float(threshold), 4),
     }
@@ -63,6 +66,7 @@ def compute_business_impact(
     """Illustrative retention-campaign economics (not actual IBM dataset financial figures)."""
     y_arr = np.asarray(y_true, dtype=int)
     y_pred = (np.asarray(y_prob, dtype=float) >= threshold).astype(int)
+    # Only predicted positives incur campaign cost; only captured true churners can be saved
     targeted = int(y_pred.sum())
     true_positives = int(((y_arr == 1) & (y_pred == 1)).sum())
     expected_saved = true_positives * save_rate
@@ -100,6 +104,7 @@ def compute_slice_audit(
             mask = (df[col] == value).to_numpy()
             y_s = y_arr[mask]
             p_s = y_pred[mask]
+            # Force labels=[0, 1] so slices with 0 positives still unpack all 4 confusion counts
             tn, fp, fn, tp = confusion_matrix(y_s, p_s, labels=[0, 1]).ravel()
             fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
             col_report[str(value)] = {
@@ -171,6 +176,7 @@ def save_threshold_curve_plot(
     """Save Precision/Recall/F1 vs. threshold plot highlighting constraints and winning cutoff."""
     y_arr = np.asarray(y_true, dtype=int)
     p_arr = np.asarray(y_prob, dtype=float)
+    # Diagnostic plot only: threshold was already chosen on OOF folds (never retune here)
     prec, rec, thr = precision_recall_curve(y_arr, p_arr)
     prec, rec = prec[:-1], rec[:-1]
     denom = prec + rec

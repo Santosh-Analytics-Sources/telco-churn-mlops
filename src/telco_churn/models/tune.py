@@ -26,6 +26,7 @@ def configure_mlflow(experiment_name: str = "telco-churn-mlops") -> str:
     """Point MLflow at DagsHub/remote URI if set, else local SQLite store (relative mlruns)."""
     uri = load_env().mlflow_tracking_uri or DEFAULT_LOCAL_TRACKING_URI
     mlflow.set_tracking_uri(uri)
+    # Use relative ./mlruns for local SQLite so artifact paths also resolve inside Docker
     if uri == DEFAULT_LOCAL_TRACKING_URI and mlflow.get_experiment_by_name(experiment_name) is None:
         mlflow.create_experiment(experiment_name, artifact_location="./mlruns")
     mlflow.set_experiment(experiment_name)
@@ -55,6 +56,7 @@ def _compute_oof_probs(
         random_state=params.split.seed,
     )
     oof = np.zeros(len(X), dtype=float)
+    # Each row gets a prediction from a model that never saw it during training or preprocessing
     for train_idx, val_idx in cv.split(X, y):
         pipe = build_model_pipeline(
             estimator=_build_lgbm(hp, seed=params.split.seed),
@@ -76,6 +78,7 @@ def run_tuning(
     X_train = train_df[params.features.all_cols]
     y_train = train_df[params.data.target_col].astype(int)
 
+    # Compute majority/minority class ratio (~2.77) to bound scale_pos_weight search range
     pos_ratio = float((y_train == 0).sum() / max(int((y_train == 1).sum()), 1))
     sampler = optuna.samplers.TPESampler(seed=params.tuning.sampler_seed)
     pruner = optuna.pruners.MedianPruner(n_startup_trials=5)
@@ -101,6 +104,7 @@ def run_tuning(
             }
             oof = _compute_oof_probs(X_train, y_train, hp, params)
             score = float(average_precision_score(y_train, oof))
+            # Log each Optuna trial as a nested MLflow run for easy comparison in the UI
             with mlflow.start_run(run_name=f"trial-{trial.number:02d}", nested=True):
                 mlflow.log_params(hp)
                 mlflow.log_metric("oof_pr_auc", score)
@@ -116,6 +120,7 @@ def run_tuning(
         if not params.tuning.use_class_weights:
             best_hp["scale_pos_weight"] = 1.0
 
+        # Recompute winning OOF probabilities once and pick the operating threshold leak-free
         best_oof = _compute_oof_probs(X_train, y_train, best_hp, params)
         oof_pr_auc = round(float(average_precision_score(y_train, best_oof)), 4)
         threshold_res = select_oof_threshold(

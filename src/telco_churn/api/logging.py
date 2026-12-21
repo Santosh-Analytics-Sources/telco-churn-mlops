@@ -15,6 +15,7 @@ def configure_logging() -> None:
     global _CONFIGURED
     if _CONFIGURED:
         return
+    # Emit structured JSON to stdout so container/Render log collectors ingest it cleanly
     structlog.configure(
         processors=[
             structlog.processors.TimeStamper(fmt="iso", utc=True, key="timestamp_utc"),
@@ -44,6 +45,7 @@ def log_prediction_event(
     batch_size: int | None = None,
 ) -> None:
     """Log safe operational metadata only (never logs raw customer features)."""
+    # Log only operational metrics & score summaries; omit raw customer features by policy
     logger = get_logger()
     payload: dict[str, Any] = {
         "request_id": request_id,
