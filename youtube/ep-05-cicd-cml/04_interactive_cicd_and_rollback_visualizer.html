@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 5 Interactive Visualizer — 3-Workflow CI/CT/CD &amp; One-Click Rollback</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --amber: #f59e0b; --cyan: #38bdf8; --green: #10b981; --red: #ef4444; --purple: #8b5cf6;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --amber: #d97706; --cyan: #0284c7; --green: #059669; --red: #dc2626; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text); user-select: none;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 20; transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: absolute; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tools-strip { display: flex; align-items: center; gap: 6px; }
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-elev); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--amber); transform: translateY(-1px); }
+    .btn.active { background: var(--amber); border-color: var(--amber); color: #0f172a; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.85; }
+
+    .main { flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .wf-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+    .wf-btn {
+      padding: 9px 15px; border-radius: 10px; border: 1.5px solid var(--border);
+      background: var(--surface-solid); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .wf-btn:hover, .wf-btn.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+
+    .card {
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; overflow: auto;
+    }
+    .meta-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+    .meta-pill {
+      padding: 4px 11px; border-radius: 999px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+      background: var(--surface-elev); border: 1px solid var(--border); color: var(--cyan);
+    }
+    .steps-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 4px; }
+    .step-card {
+      background: var(--surface-elev); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .step-card.guard { border-color: var(--green); }
+    .step-num { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--amber); }
+    .step-title { font-size: 13.5px; font-weight: 700; }
+    .step-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    /* View 2: Release & Rollback */
+    .rel-grid { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; min-height: 0; }
+    .action-btn {
+      padding: 12px 15px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-elev);
+      color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; text-align: left;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .action-btn:hover, .action-btn.active { border-color: var(--green); background: rgba(16, 185, 129, 0.14); }
+    .action-btn.rollback.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); }
+
+    .live-box {
+      border-radius: 12px; padding: 14px 16px; border: 2px solid var(--green); background: rgba(16, 185, 129, 0.10);
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7;
+    }
+    pre.trace {
+      background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px;
+      font-family: var(--font-mono); font-size: 11.6px; color: #a7f3d0; line-height: 1.6; overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ico-gha" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#2088FF"/><polygon points="6.5,5 11.5,8 6.5,11" fill="#fff"/></symbol>
+      <symbol id="ico-trivy" viewBox="0 0 16 16"><path d="M8 1.5 13.5 4v4.3c0 3.2-2.3 5.2-5.5 6.2-3.2-1-5.5-3-5.5-6.2V4L8 1.5z" fill="#1904DA"/><path d="M5.5 8.2 7.2 9.9 10.8 6.2" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ico-docker" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#0DB7ED"/><rect x="3.2" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="5.7" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="8.2" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="5.7" y="4.5" width="2" height="1.8" fill="#fff"/><path d="M2.5 9.5h10.5c-.4 2.2-2.2 3.3-5.2 3.3-3 0-4.9-1.1-5.3-3.3z" fill="#fff"/></symbol>
+      <symbol id="ico-render" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#46E3B7"/><path d="M5 11.5V4.8h3.5c1.5 0 2.5.8 2.5 2.1 0 1-.6 1.7-1.6 2l1.8 2.6H9.3L7.8 9.2H6.6v2.3H5zm1.6-3.6h1.7c.7 0 1.1-.4 1.1-.9s-.4-.9-1.1-.9H6.6v1.8z" fill="#0F172A"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="title">Episode 5: 3-Workflow CI / CT / CD &amp; One-Click Rollback</div>
+          <div class="sub">telco-churn-mlops (ep-05-cicd-cml) · Santosh Analytics</div>
+        </div>
+        <div class="tools-strip">
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-gha"/></svg>GitHub Actions</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-trivy"/></svg>Trivy</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-docker"/></svg>GHCR</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-render"/></svg>Render</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn active" id="tabWf" onclick="switchView('wf')">1. 3-Workflow CI/CT/CD <kbd>1</kbd></button>
+        <button class="btn" id="tabRb" onclick="switchView('rb')">2. Release &amp; Rollback <kbd>2</kbd></button>
+        <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" onclick="toggleHud()">HUD <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VIEW 1: 3 WORKFLOWS -->
+      <section id="view-wf" class="view active">
+        <div class="wf-tabs">
+          <button class="wf-btn active" onclick="showWf('ci', this)">1. ci.yml (PR Quality + Security)</button>
+          <button class="wf-btn" onclick="showWf('ct', this)">2. train.yml (CT + CML PR Report)</button>
+          <button class="wf-btn" onclick="showWf('cd', this)">3. release.yml (Immutable CD + Render)</button>
+        </div>
+
+        <div class="card" style="flex:1;" id="wfCard"></div>
+      </section>
+
+      <!-- VIEW 2: RELEASE & ROLLBACK -->
+      <section id="view-rb" class="view">
+        <div class="rel-grid">
+          <div class="card">
+            <h3>Simulate Production Lifecycle Events</h3>
+            <button class="action-btn active" id="a-v1" onclick="runDeploy('v1')"><span>1. Initial Production Deploy (v1 @champion)</span><span>v1 · sha 8944a67</span></button>
+            <button class="action-btn" id="a-v2" onclick="runDeploy('v2')"><span>2. Promote New Champion (v2 @champion)</span><span>v2 · sha c41f90e</span></button>
+            <button class="action-btn rollback" id="a-rb" onclick="runDeploy('rb')"><span>3. Emergency Rollback (workflow_dispatch: 1)</span><span>v1 · Instant!</span></button>
+            <div style="margin-top:auto;font-size:12px;color:var(--muted);line-height:1.6;">
+              <strong>Key Rule:</strong> Render uses <code>runtime: image</code> (GHCR) + <code>healthCheckPath: /ready</code>, and GitHub <code>production</code> environment enforces human Required Reviewers (free on public repos!).
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Live Render Production State</h3>
+            <div class="live-box" id="liveBox"></div>
+            <div style="font-size:12px;font-weight:700;color:var(--muted);">release.yml Execution Trace</div>
+            <pre class="trace" id="traceBox"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const WFS = {
+      ci: {
+        title: ".github/workflows/ci.yml — Continuous Integration & Security",
+        pills: ["Trigger: pull_request + push(main)", "permissions: contents: read", "Pinned Action tags ✓"],
+        steps: [
+          { n: "STEP 1", t: "uv sync --frozen", d: "Installs exact locked dependencies from uv.lock on Ubuntu + Python 3.12." },
+          { n: "STEP 2", t: "ruff + mypy", d: "Enforces lint, formatting, and static typing across src/ and configs/ (0 errors)." },
+          { n: "STEP 3", t: "uv audit (OSV)", d: "Scans 233 packages against OSV; uses --ignore-until-fixed for unfixed upstream advisories.", g: true },
+          { n: "STEP 4", t: "pytest (37 tests)", d: "Unit, 9-feature contract, Pandera trap, FastAPI httpx & SQLite MLflow registry tests." },
+          { n: "STEP 5", t: "Container Smoke", d: "Builds Dockerfile.api, verifies /health=200 & fail-closed /ready=503 without MODEL_VERSION.", g: true },
+          { n: "STEP 6", t: "Trivy CVE Scan", d: "aquasecurity/trivy-action@v0.36.0 scans OS + library CRITICAL/HIGH CVEs (exit-code 1).", g: true }
+        ]
+      },
+      ct: {
+        title: ".github/workflows/train.yml — Continuous Training + CML PR Report",
+        pills: ["Trigger: PR (params/data/models) + weekly + dispatch", "permissions: contents: read, pull-requests: write", "PRs NEVER touch @champion ✓"],
+        steps: [
+          { n: "STEP 1", t: "dvc pull", d: "Pulls cached datasets from DagsHub DVC remote using DAGSHUB_TOKEN." },
+          { n: "STEP 2", t: "PR Guard: train_eval", d: "On Pull Requests runs `dvc repro train_eval` — skips `register` so unreviewed PRs cannot move @champion!", g: true },
+          { n: "STEP 3", t: "dvc metrics diff", d: "Computes exact holdout PR-AUC, Recall, Precision, F1 deltas vs main branch." },
+          { n: "STEP 4", t: "CML PR Comment", d: "Posts Markdown table + MODEL_CARD.md + confusion_matrix.png + shap.png directly in the PR thread!", g: true }
+        ]
+      },
+      cd: {
+        title: ".github/workflows/release.yml — Immutable MODEL_VERSION CD & Render",
+        pills: ["Trigger: workflow_dispatch(model_version) + v* tags", "environment: production (Required Reviewers)", "Build-Once GHCR SHA ✓"],
+        steps: [
+          { n: "STEP 1", t: "Resolve MODEL_VERSION", d: "Uses explicit dispatch input OR runs `register --resolve-champion` -> integer (e.g. 1).", g: true },
+          { n: "STEP 2", t: "Build & Push GHCR", d: "Pushes immutable `ghcr.io/.../telco-churn-api:<github.sha>` + `:v<version>` and UI image." },
+          { n: "STEP 3", t: "Render API Sync", d: "PUT env-vars/MODEL_VERSION + POST deploys with exact `imageUrl: ...:<sha>`.", g: true },
+          { n: "STEP 4", t: "Live /ready Smoke", d: "Retries ~90s for free-tier cold start, asserts live `/ready` model_version == EXPECTED_VERSION + /predict 200!", g: true }
+        ]
+      }
+    };
+
+    function showWf(key, btn) {
+      document.querySelectorAll(".wf-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const w = WFS[key];
+      document.getElementById("wfCard").innerHTML = `
+        <h3>${w.title}</h3>
+        <div class="meta-strip">${w.pills.map(p => `<span class="meta-pill">${p}</span>`).join("")}</div>
+        <div class="steps-row">
+          ${w.steps.map(s => `
+            <div class="step-card ${s.g ? 'guard' : ''}">
+              <div class="step-num">${s.n}</div>
+              <div class="step-title">${s.t}</div>
+              <div class="step-desc">${s.d}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    const DEPLOYS = {
+      v1: {
+        live: `Service: telco-churn-api (Render Free)\nImage:   ghcr.io/santosh-analytics-sources/telco-churn-api:8944a67\nModel:   telco-churn-classifier / MODEL_VERSION=1 (thr=0.5124)\nProbe:   GET /ready -> 200 OK {"status":"ready","model_version":"1","git_sha":"8944a67"}`,
+        trace: `$ python -m telco_churn.models.register --resolve-champion\n1\n$ docker buildx push ghcr.io/.../telco-churn-api:8944a67\n$ curl -X PUT api.render.com/.../env-vars/MODEL_VERSION -d '{"value":"1"}'\n$ curl -X POST api.render.com/.../deploys -d '{"imageUrl":"ghcr.io/...:8944a67"}'\n[smoke] GET /ready -> 200 OK (model_version == "1" ✓)\n[smoke] POST /predict -> 200 OK (churn_probability=0.8857, HIGH ✓)`
+      },
+      v2: {
+        live: `Service: telco-churn-api (Render Free)\nImage:   ghcr.io/santosh-analytics-sources/telco-churn-api:c41f90e\nModel:   telco-churn-classifier / MODEL_VERSION=2 (thr=0.4980)\nProbe:   GET /ready -> 200 OK {"status":"ready","model_version":"2","git_sha":"c41f90e"}`,
+        trace: `[approval] Human reviewer approved 'production' environment ✓\n$ python -m telco_churn.models.register --resolve-champion\n2\n$ docker buildx push ghcr.io/.../telco-churn-api:c41f90e\n$ curl -X PUT api.render.com/.../env-vars/MODEL_VERSION -d '{"value":"2"}'\n$ curl -X POST api.render.com/.../deploys -d '{"imageUrl":"ghcr.io/...:c41f90e"}'\n[smoke] GET /ready -> 200 OK (model_version == "2" ✓)`
+      },
+      rb: {
+        live: `Service: telco-churn-api (Render Free) — ROLLED BACK SAFELY ✓\nImage:   ghcr.io/santosh-analytics-sources/telco-churn-api:c41f90e\nModel:   telco-churn-classifier / MODEL_VERSION=1 (thr=0.5124)\nProbe:   GET /ready -> 200 OK {"status":"ready","model_version":"1"}`,
+        trace: `[workflow_dispatch] Explicit input model_version="1" provided!\nSkipping @champion lookup -> RESOLVED_VERSION=1\n$ curl -X PUT api.render.com/.../env-vars/MODEL_VERSION -d '{"value":"1"}'\n$ curl -X POST api.render.com/.../deploys ...\n[smoke] GET /ready -> 200 OK (model_version == "1" ✓)\nRollback complete & verified in <90s — zero code revert needed!`
+      }
+    };
+
+    function runDeploy(k) {
+      document.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("a-" + k).classList.add("active");
+      document.getElementById("liveBox").textContent = DEPLOYS[k].live;
+      document.getElementById("traceBox").textContent = DEPLOYS[k].trace;
+    }
+
+    function switchView(v) {
+      document.getElementById("view-wf").classList.toggle("active", v === "wf");
+      document.getElementById("view-rb").classList.toggle("active", v === "rb");
+      document.getElementById("tabWf").classList.toggle("active", v === "wf");
+      document.getElementById("tabRb").classList.toggle("active", v === "rb");
+    }
+    function toggleTheme() {
+      const r = document.documentElement;
+      const next = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      r.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+    }
+    function toggleHud() {
+      document.body.classList.toggle("hud-hidden");
+      document.getElementById("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "1") switchView("wf");
+      else if (e.key === "2") switchView("rb");
+      else if (e.key === "d" || e.key === "D") toggleTheme();
+      else if (e.key === "h" || e.key === "H") toggleHud();
+    });
+
+    showWf("ci");
+    runDeploy("v1");
+  </script>
+</body>
+</html>
