@@ -14,7 +14,18 @@ import streamlit as st
 
 from telco_churn.contracts.features import ALLOWED_CATEGORIES, derive_total_charges
 
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
+
+def normalize_api_url(raw_url: str) -> str:
+    """Ensure API_BASE_URL includes an HTTP(S) scheme (handles Render hostport)."""
+    url = raw_url.strip().rstrip("/")
+    if not url:
+        return "http://localhost:8000"
+    if not url.startswith(("http://", "https://")):
+        return f"http://{url}"
+    return url
+
+
+API_BASE_URL = normalize_api_url(os.getenv("API_BASE_URL", "http://localhost:8000"))
 
 
 def _render_risk_gauge(probability: float, risk_band: str, threshold: float) -> go.Figure:

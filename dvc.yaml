@@ -99,6 +99,10 @@ stages:
           cache: false
       - reports/evaluation/confusion_matrix.png:
           cache: false
+      - reports/evaluation/calibration_curve.png:
+          cache: false
+      - reports/evaluation/threshold_curve.png:
+          cache: false
       - reports/evaluation/shap.png:
           cache: false
       - reports/monitoring/reference.parquet

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.demo_ui import normalize_api_url
+
 from telco_churn.contracts.prediction import assign_risk_band
 
 
@@ -12,3 +14,9 @@ def test_risk_band_boundaries() -> None:
     assert assign_risk_band(0.599) == "MEDIUM"
     assert assign_risk_band(0.60) == "HIGH"
     assert assign_risk_band(0.99) == "HIGH"
+
+
+def test_normalize_api_url_handles_render_hostport() -> None:
+    assert normalize_api_url("telco-churn-api:10000") == "http://telco-churn-api:10000"
+    assert normalize_api_url("https://api.example.com/") == "https://api.example.com"
+    assert normalize_api_url("") == "http://localhost:8000"

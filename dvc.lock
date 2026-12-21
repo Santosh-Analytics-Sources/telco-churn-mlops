@@ -24,8 +24,8 @@ stages:
       size: 970457
     - path: src/telco_churn/contracts/features.py
       hash: md5
-      md5: c5ef9c6f5aaa82ce96ccfd30a043a00a
-      size: 2293
+      md5: b0a9ef782e4053abf2c76f0aa0bc4538
+      size: 2469
     - path: src/telco_churn/data/validate.py
       hash: md5
       md5: 654d42c04e3dee6b92c0be9f6fa8b5e8
@@ -181,6 +181,10 @@ stages:
       hash: md5
       md5: 85b464951f979c837d38fc08fbd3baf9
       size: 71624
+    - path: src/telco_churn/contracts/features.py
+      hash: md5
+      md5: b0a9ef782e4053abf2c76f0aa0bc4538
+      size: 2469
     - path: src/telco_churn/features/build_pipeline.py
       hash: md5
       md5: 3b9c6ac58052edad5f4afc1446e4f137
@@ -191,10 +195,19 @@ stages:
       size: 2527
     - path: src/telco_churn/models/tune.py
       hash: md5
-      md5: f954beb4a1850dda86df9722f8ba578e
-      size: 5698
+      md5: 4d559aa0d05c7385805d26006f0314b2
+      size: 5877
     params:
       params.yaml:
+        data:
+          raw_path: data/raw/telco_churn.csv
+          processed_dir: data/processed
+          target_col: Churn
+          positive_label: Yes
+          drop_cols:
+          - customerID
+          audit_cols:
+          - SeniorCitizen
         evaluation:
           primary_metric: average_precision
           threshold_strategy: target_recall
@@ -246,18 +259,26 @@ stages:
       hash: md5
       md5: 89c03d89e5de119facd8dc39503b4dc4
       size: 495
+    - path: src/telco_churn/contracts/features.py
+      hash: md5
+      md5: b0a9ef782e4053abf2c76f0aa0bc4538
+      size: 2469
     - path: src/telco_churn/features/build_pipeline.py
       hash: md5
       md5: 3b9c6ac58052edad5f4afc1446e4f137
       size: 2366
     - path: src/telco_churn/models/evaluate.py
       hash: md5
-      md5: 011864a2c7929692e709d06aca4bfcd3
-      size: 3624
+      md5: 33c17e868c5754923c1777ddba7b88a0
+      size: 7200
+    - path: src/telco_churn/models/threshold.py
+      hash: md5
+      md5: 9485234c57b3fe677e285c8539b70ec4
+      size: 2527
     - path: src/telco_churn/models/train.py
       hash: md5
-      md5: 4a14a04ea0231e0ee534cf3bfcfe6c6e
-      size: 7446
+      md5: a17c13a1194da6a2ee51295623b2abb6
+      size: 8314
     params:
       params.yaml:
         data:
@@ -301,41 +322,49 @@ stages:
           model_family: lightgbm
           use_class_weights: true
     outs:
+    - path: reports/evaluation/calibration_curve.png
+      hash: md5
+      md5: 568374640ff3549ce9f7d2d636415362
+      size: 52738
     - path: reports/evaluation/confusion_matrix.png
       hash: md5
       md5: fe97775cdd983ceadbfd49714ce73b40
       size: 31519
     - path: reports/evaluation/metrics.json
       hash: md5
-      md5: 68dd90b74a325feeb027ac33ea82b2dc
-      size: 1151
+      md5: 38e2ae44dcb3d2a07b4cbeb8f8463bc9
+      size: 1547
     - path: reports/evaluation/shap.png
       hash: md5
       md5: dd0440ee2fb88de562ae2c8810b3b042
       size: 55072
     - path: reports/evaluation/slice_audit.json
       hash: md5
-      md5: 1545597317c1f684c655a024713bfdd6
-      size: 800
+      md5: d25256e9b1a1a21ebe071d2a44db64e6
+      size: 921
+    - path: reports/evaluation/threshold_curve.png
+      hash: md5
+      md5: 4a72e4777be553f8b525ebaabcc53929
+      size: 71719
     - path: reports/monitoring/reference.parquet
       hash: md5
-      md5: b932594173477a8f2c66766d6b312196
-      size: 37732
+      md5: ffc6b25286fb3228767a59fed66e97a5
+      size: 37959
   register:
     cmd: uv run python -m telco_churn.models.register
     deps:
     - path: reports/evaluation/metrics.json
       hash: md5
-      md5: 68dd90b74a325feeb027ac33ea82b2dc
-      size: 1151
+      md5: 38e2ae44dcb3d2a07b4cbeb8f8463bc9
+      size: 1547
     - path: reports/evaluation/slice_audit.json
       hash: md5
-      md5: 1545597317c1f684c655a024713bfdd6
-      size: 800
+      md5: d25256e9b1a1a21ebe071d2a44db64e6
+      size: 921
     - path: src/telco_churn/models/register.py
       hash: md5
-      md5: 9aab2f0495e1ccca64baaf2d1a96f7cb
-      size: 6498
+      md5: d3f99694ecc4a763554db267c7672786
+      size: 8282
     params:
       params.yaml:
         promotion:
@@ -352,5 +381,5 @@ stages:
     outs:
     - path: docs/MODEL_CARD.md
       hash: md5
-      md5: d2078e9eaba99ea869d6c0b7400c4d92
-      size: 1610
+      md5: 4cc48ded9db5a0c3d17be26327d17618
+      size: 2525

@@ -63,9 +63,12 @@ jobs:
           context: .
           file: docker/Dockerfile.api
           push: true
+          build-args: |
+            GIT_SHA=${{ github.sha }}
           tags: |
             ${{ env.API_IMAGE }}:${{ github.sha }}
             ${{ env.API_IMAGE }}:v${{ steps.resolve.outputs.model_version }}
+            ${{ env.API_IMAGE }}:latest
 
       - name: Build and push UI image (tagged with immutable SHA and MODEL_VERSION)
         uses: docker/build-push-action@v6.10.0
@@ -76,18 +79,21 @@ jobs:
           tags: |
             ${{ env.UI_IMAGE }}:${{ github.sha }}
             ${{ env.UI_IMAGE }}:v${{ steps.resolve.outputs.model_version }}
+            ${{ env.UI_IMAGE }}:latest
 
-      - name: Propagate MODEL_VERSION & immutable GHCR SHA image to Render
+      - name: Propagate MODEL_VERSION & immutable GHCR SHA images to Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_API_SERVICE_ID: ${{ secrets.RENDER_API_SERVICE_ID }}
+          RENDER_UI_SERVICE_ID: ${{ secrets.RENDER_UI_SERVICE_ID }}
           RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
           RENDER_UI_DEPLOY_HOOK: ${{ secrets.RENDER_UI_DEPLOY_HOOK }}
           RESOLVED_VERSION: ${{ steps.resolve.outputs.model_version }}
-          DEPLOY_IMAGE: ${{ env.API_IMAGE }}:${{ github.sha }}
+          DEPLOY_API_IMAGE: ${{ env.API_IMAGE }}:${{ github.sha }}
+          DEPLOY_UI_IMAGE: ${{ env.UI_IMAGE }}:${{ github.sha }}
         run: |
           if [ -n "${RENDER_API_KEY}" ] && [ -n "${RENDER_API_SERVICE_ID}" ]; then
-            echo "Updating Render MODEL_VERSION=${RESOLVED_VERSION} and deploying ${DEPLOY_IMAGE}..."
+            echo "Updating Render MODEL_VERSION=${RESOLVED_VERSION} and deploying ${DEPLOY_API_IMAGE}..."
             curl -fsS -X PUT \
               "https://api.render.com/v1/services/${RENDER_API_SERVICE_ID}/env-vars/MODEL_VERSION" \
               -H "Authorization: Bearer ${RENDER_API_KEY}" \
@@ -97,13 +103,20 @@ jobs:
               "https://api.render.com/v1/services/${RENDER_API_SERVICE_ID}/deploys" \
               -H "Authorization: Bearer ${RENDER_API_KEY}" \
               -H "Content-Type: application/json" \
-              -d "{\"imageUrl\":\"${DEPLOY_IMAGE}\"}"
+              -d "{\"imageUrl\":\"${DEPLOY_API_IMAGE}\"}"
           elif [ -n "${RENDER_API_DEPLOY_HOOK}" ]; then
             curl -fsS -X POST "${RENDER_API_DEPLOY_HOOK}"
           else
-            echo "No Render credentials/hook set; skipping Render API deploy trigger."
+            echo "No Render API credentials/hook set; skipping Render API deploy trigger."
           fi
-          if [ -n "${RENDER_UI_DEPLOY_HOOK}" ]; then
+          if [ -n "${RENDER_API_KEY}" ] && [ -n "${RENDER_UI_SERVICE_ID}" ]; then
+            echo "Deploying UI image ${DEPLOY_UI_IMAGE}..."
+            curl -fsS -X POST \
+              "https://api.render.com/v1/services/${RENDER_UI_SERVICE_ID}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageUrl\":\"${DEPLOY_UI_IMAGE}\"}"
+          elif [ -n "${RENDER_UI_DEPLOY_HOOK}" ]; then
             curl -fsS -X POST "${RENDER_UI_DEPLOY_HOOK}"
           fi
 

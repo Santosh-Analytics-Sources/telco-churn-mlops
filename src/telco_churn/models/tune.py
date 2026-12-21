@@ -23,9 +23,11 @@ DEFAULT_LOCAL_TRACKING_URI = "sqlite:///mlflow.db"
 
 
 def configure_mlflow(experiment_name: str = "telco-churn-mlops") -> str:
-    """Point MLflow at DagsHub/remote URI if set, else local SQLite store (supports Registry)."""
+    """Point MLflow at DagsHub/remote URI if set, else local SQLite store (relative mlruns)."""
     uri = load_env().mlflow_tracking_uri or DEFAULT_LOCAL_TRACKING_URI
     mlflow.set_tracking_uri(uri)
+    if uri == DEFAULT_LOCAL_TRACKING_URI and mlflow.get_experiment_by_name(experiment_name) is None:
+        mlflow.create_experiment(experiment_name, artifact_location="./mlruns")
     mlflow.set_experiment(experiment_name)
     return uri
 

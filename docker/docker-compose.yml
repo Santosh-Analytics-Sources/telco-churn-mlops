@@ -11,8 +11,8 @@ services:
       MLFLOW_TRACKING_USERNAME: ${MLFLOW_TRACKING_USERNAME:-}
       MLFLOW_TRACKING_PASSWORD: ${MLFLOW_TRACKING_PASSWORD:-}
     volumes:
-      - ../mlflow.db:/app/mlflow.db:ro
-      - ../mlruns:/app/mlruns:ro
+      - ../mlflow.db:/app/mlflow.db
+      - ../mlruns:/app/mlruns
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
       interval: 15s

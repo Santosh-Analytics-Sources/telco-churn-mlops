@@ -2,6 +2,7 @@
   "Contract": {
     "Month-to-month": {
       "count": 773,
+      "positives": 329,
       "positive_rate": 0.4256,
       "recall": 0.8511,
       "precision": 0.5405,
@@ -9,6 +10,7 @@
     },
     "One year": {
       "count": 300,
+      "positives": 36,
       "positive_rate": 0.12,
       "recall": 0.0556,
       "precision": 0.5,
@@ -16,6 +18,7 @@
     },
     "Two year": {
       "count": 336,
+      "positives": 9,
       "positive_rate": 0.0268,
       "recall": 0.0,
       "precision": 0.0,
@@ -25,6 +28,7 @@
   "SeniorCitizen": {
     "0": {
       "count": 1187,
+      "positives": 276,
       "positive_rate": 0.2325,
       "recall": 0.7246,
       "precision": 0.5141,
@@ -32,6 +36,7 @@
     },
     "1": {
       "count": 222,
+      "positives": 98,
       "positive_rate": 0.4414,
       "recall": 0.8367,
       "precision": 0.6165,

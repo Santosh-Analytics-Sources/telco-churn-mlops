@@ -16,6 +16,8 @@ RUN uv sync --frozen --no-dev
 
 FROM python:3.12-slim-bookworm AS runtime
 
+ARG GIT_SHA=local
+
 RUN apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends libgomp1 curl \
     && rm -rf /var/lib/apt/lists/* \
@@ -27,12 +29,13 @@ COPY --from=builder --chown=appuser:appuser /app /app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app:/app/src" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    GIT_SHA=${GIT_SHA}
 
 USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+    CMD sh -c 'curl -fsS "http://127.0.0.1:${PORT:-8000}/health"' || exit 1
 
-CMD ["uvicorn", "telco_churn.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn telco_churn.api.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -54,7 +54,7 @@ jobs:
       - name: Setup CML
         uses: iterative/setup-cml@v2.1.0
 
-      - name: Generate CML PR report (metrics, threshold, confusion matrix, SHAP)
+      - name: Generate CML PR report (fresh candidate metrics, plots & gate safety)
         env:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -66,10 +66,33 @@ jobs:
             uv run dvc metrics diff main --show-md || cat reports/evaluation/metrics.json
             echo '```'
             echo ""
-            cat docs/MODEL_CARD.md
+            echo "### Fresh Candidate Holdout Summary"
+            uv run python -c '
+          import json
+          m = json.load(open("reports/evaluation/metrics.json"))
+          print(f"- **OOF Operating Threshold:** `{m[\"selected_threshold\"]}`")
+          print("| Model | PR-AUC | ROC-AUC | Recall | Precision | F1 | Brier |")
+          print("| :--- | ---: | ---: | ---: | ---: | ---: | ---: |")
+          for k, lbl in [("dummy","Dummy"),("logreg","LogReg (balanced)"),("lightgbm","**Optuna LightGBM**")]:
+              r = m[k]
+              print(f"| {lbl} | {r[\"pr_auc\"]:.4f} | {r[\"roc_auc\"]:.4f} | {r[\"recall\"]:.4f} | {r[\"precision\"]:.4f} | {r[\"f1\"]:.4f} | {r.get(\"brier_score\", 0):.4f} |")
+          '
             echo ""
+            if [ "${{ github.event_name }}" != "pull_request" ]; then
+              cat docs/MODEL_CARD.md
+              echo ""
+            else
+              echo "> **PR Safety Guard:** \`register\` was intentionally skipped so \`@champion\` remains protected until review & merge."
+              echo ""
+            fi
             echo "### Holdout Confusion Matrix"
             echo "![](reports/evaluation/confusion_matrix.png)"
+            echo ""
+            echo "### Holdout Diagnostic Threshold Curve (OOF Cutoff)"
+            echo "![](reports/evaluation/threshold_curve.png)"
+            echo ""
+            echo "### Probability Calibration Curve"
+            echo "![](reports/evaluation/calibration_curve.png)"
             echo ""
             echo "### Top Global Churn Drivers (SHAP)"
             echo "![](reports/evaluation/shap.png)"

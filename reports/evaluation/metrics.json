@@ -1,6 +1,6 @@
 {
-  "run_id": "2999bf9f219146ea89c382856b8cf5d5",
-  "model_uri": "runs:/2999bf9f219146ea89c382856b8cf5d5/model",
+  "run_id": "5d94aab6cfa5486e9e66d48362d7b317",
+  "model_uri": "runs:/5d94aab6cfa5486e9e66d48362d7b317/model",
   "selected_threshold": 0.5124,
   "oof_pr_auc": 0.66,
   "dummy": {
@@ -10,6 +10,7 @@
     "precision": 0.0,
     "f1": 0.0,
     "accuracy": 0.7346,
+    "brier_score": 0.2654,
     "threshold": 0.5
   },
   "logreg": {
@@ -19,6 +20,7 @@
     "precision": 0.5025,
     "f1": 0.6195,
     "accuracy": 0.7367,
+    "brier_score": 0.1709,
     "threshold": 0.5
   },
   "lightgbm": {
@@ -28,7 +30,17 @@
     "precision": 0.5402,
     "f1": 0.6295,
     "accuracy": 0.7644,
+    "brier_score": 0.1546,
     "threshold": 0.5124
+  },
+  "business_impact_illustrative": {
+    "customers_evaluated": 1409,
+    "customers_targeted": 522,
+    "true_churners_captured": 282,
+    "expected_customers_retained": 56.4,
+    "campaign_spend_inr": 156600.0,
+    "expected_retained_value_inr": 282000.0,
+    "expected_net_benefit_inr": 125400.0
   },
   "top_drivers": [
     {
