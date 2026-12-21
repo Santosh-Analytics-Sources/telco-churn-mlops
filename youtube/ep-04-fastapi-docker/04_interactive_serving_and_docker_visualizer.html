@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 4 Interactive Visualizer — FastAPI Fail-Closed &amp; Multi-Stage Docker</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --green: #10b981; --cyan: #38bdf8; --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --green: #059669; --cyan: #0284c7; --amber: #d97706; --red: #dc2626; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text); user-select: none;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 20; transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: absolute; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tools-strip { display: flex; align-items: center; gap: 6px; }
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-elev); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--green); transform: translateY(-1px); }
+    .btn.active { background: var(--green); border-color: var(--green); color: #052e16; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.85; }
+
+    .main { flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .env-toggle {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px;
+      background: var(--surface-solid); border: 1.5px solid var(--border); font-family: var(--font-mono); font-size: 12.5px; font-weight: 700;
+    }
+    .env-btn {
+      padding: 5px 12px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-elev); color: var(--muted); font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .env-btn.active.ok { background: var(--green); color: #052e16; border-color: var(--green); }
+    .env-btn.active.bad { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .grid-2 { flex: 1; display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; min-height: 0; }
+    .card {
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; overflow: auto;
+    }
+    .req-btn {
+      display: flex; align-items: center; justify-content: space-between; padding: 11px 14px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface-elev);
+      color: var(--text); font-family: var(--font-mono); font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: all 160ms var(--ease); text-align: left;
+    }
+    .req-btn:hover, .req-btn.selected { border-color: var(--green); background: rgba(16, 185, 129, 0.14); }
+    .method { padding: 2px 7px; border-radius: 5px; font-size: 10.5px; margin-right: 8px; }
+    .method.get { background: rgba(56, 189, 248, 0.2); color: var(--cyan); }
+    .method.post { background: rgba(16, 185, 129, 0.2); color: var(--green); }
+
+    .status-banner {
+      display: flex; align-items: center; justify-content: space-between; padding: 10px 14px;
+      border-radius: 10px; font-family: var(--font-mono); font-weight: 800; font-size: 13px;
+    }
+    .status-banner.s200 { background: rgba(16, 185, 129, 0.16); border: 1px solid var(--green); color: var(--green); }
+    .status-banner.s503 { background: rgba(239, 68, 68, 0.16); border: 1px solid var(--red); color: var(--red); }
+    .status-banner.s422 { background: rgba(245, 158, 11, 0.16); border: 1px solid var(--amber); color: var(--amber); }
+    .status-banner.s404 { background: rgba(148, 163, 184, 0.16); border: 1px solid var(--muted); color: var(--muted); }
+
+    pre.code {
+      background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px;
+      font-family: var(--font-mono); font-size: 11.6px; color: #e2e8f0; overflow-x: auto; line-height: 1.5;
+    }
+    .log-box {
+      background: #020617; border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 10px 14px;
+      font-family: var(--font-mono); font-size: 11.2px; color: #6ee7b7; line-height: 1.45;
+    }
+
+    /* View 2: Docker Multi-stage */
+    .docker-grid { flex: 1; display: grid; grid-template-columns: 1fr 1.3fr; gap: 16px; min-height: 0; }
+    .stage-box {
+      border-radius: 12px; padding: 13px 15px; border: 1.5px solid var(--border); background: var(--surface-elev);
+    }
+    .stage-box.builder { border-color: var(--cyan); }
+    .stage-box.runtime { border-color: var(--green); }
+    .stage-box.bad { border-color: var(--red); background: rgba(239, 68, 68, 0.08); }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ico-fastapi" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#009688"/><path d="M8.8 3.2 4.8 8.8h3.1l-.7 4 4-5.6H8.1l.7-4z" fill="#fff"/></symbol>
+      <symbol id="ico-streamlit" viewBox="0 0 16 16"><polygon points="8,2.5 14.5,12.5 1.5,12.5" fill="#FF4B4B"/><polygon points="8,5.8 11.5,11.5 4.5,11.5" fill="#FF8C8C"/></symbol>
+      <symbol id="ico-docker" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#0DB7ED"/><rect x="3.2" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="5.7" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="8.2" y="6.8" width="2" height="1.8" fill="#fff"/><rect x="5.7" y="4.5" width="2" height="1.8" fill="#fff"/><path d="M2.5 9.5h10.5c-.4 2.2-2.2 3.3-5.2 3.3-3 0-4.9-1.1-5.3-3.3z" fill="#fff"/></symbol>
+      <symbol id="ico-pydantic" viewBox="0 0 16 16"><polygon points="8,1 14,4.5 14,11.5 8,15 2,11.5 2,4.5" fill="#E92063"/><path d="M5.5 11.5V4.5h3.1c1.5 0 2.4.8 2.4 2.1 0 1.3-.9 2.1-2.4 2.1H7v2.8H5.5zm1.5-4.1h1.4c.7 0 1.1-.3 1.1-.8s-.4-.8-1.1-.8H7v1.6z" fill="#fff"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="title">Episode 4: Fail-Closed FastAPI, Streamlit UI &amp; Multi-Stage Docker</div>
+          <div class="sub">telco-churn-mlops (ep-04-fastapi-docker) · Santosh Analytics</div>
+        </div>
+        <div class="tools-strip">
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-fastapi"/></svg>FastAPI</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-streamlit"/></svg>Streamlit</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-docker"/></svg>Docker</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-pydantic"/></svg>Pydantic</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn active" id="tabApi" onclick="switchView('api')">1. Fail-Closed API Simulator <kbd>1</kbd></button>
+        <button class="btn" id="tabDoc" onclick="switchView('doc')">2. Multi-Stage uv Docker <kbd>2</kbd></button>
+        <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" onclick="toggleHud()">HUD <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VIEW 1: FAIL-CLOSED API SIMULATOR -->
+      <section id="view-api" class="view active">
+        <div class="bar">
+          <div class="env-toggle">
+            <span>Container Env: MODEL_VERSION =</span>
+            <button class="env-btn active bad" id="envUnset" onclick="setModelEnv(false)">Unset (Fail-Closed Demo)</button>
+            <button class="env-btn" id="envPin" onclick="setModelEnv(true)">1 (Pinned @champion)</button>
+          </div>
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">Zero silent stub fallback · No GET /train · Safe stdout JSON logs</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Click an API Endpoint to Simulate</h3>
+            <button class="req-btn selected" id="r-ready" onclick="pickReq('ready')"><span><span class="method get">GET</span>/ready</span><span>Readiness Probe</span></button>
+            <button class="req-btn" id="r-health" onclick="pickReq('health')"><span><span class="method get">GET</span>/health</span><span>Liveness Probe</span></button>
+            <button class="req-btn" id="r-predict" onclick="pickReq('predict')"><span><span class="method post">POST</span>/predict (Valid 9-Field)</span><span>Single + SHAP</span></button>
+            <button class="req-btn" id="r-invalid" onclick="pickReq('invalid')"><span><span class="method post">POST</span>/predict (Contract="Weekly")</span><span>Schema Guard</span></button>
+            <button class="req-btn" id="r-batch" onclick="pickReq('batch')"><span><span class="method post">POST</span>/predict/batch (&gt;10 MB)</span><span>Bounded Read</span></button>
+            <button class="req-btn" id="r-train" onclick="pickReq('train')"><span><span class="method get">GET</span>/train</span><span>Forbidden!</span></button>
+          </div>
+
+          <div class="card">
+            <div class="status-banner s503" id="statusBanner">
+              <span id="statusCode">HTTP 503 Service Unavailable</span>
+              <span id="statusNote">Fail-Closed Readiness</span>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:var(--muted);">HTTP Response Body</div>
+            <pre class="code" id="respBody"></pre>
+            <div style="font-size:12px;font-weight:700;color:var(--green);">Safe Stdout JSON Log (structlog · log_raw_features: false)</div>
+            <div class="log-box" id="logBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MULTI-STAGE UV DOCKER -->
+      <section id="view-doc" class="view">
+        <div class="docker-grid">
+          <div class="card">
+            <div class="stage-box bad">
+              <span class="tag" style="background:rgba(239,68,68,0.2);color:var(--red);">AVOID — Single-Stage Root Image</span>
+              <h3>Why Beginners Get Trivy CVE Failures</h3>
+              <ul style="margin:10px 0 0 18px;font-size:12.8px;color:var(--muted);line-height:1.7;">
+                <li>Ships build tools, caches, `.git/`, and stale system `pip` inside prod container.</li>
+                <li>Runs as <code>root</code> user (high blast radius on compromise).</li>
+                <li>Unpatched Debian OS packages fail Trivy <code>CRITICAL,HIGH</code> gate in CI.</li>
+                <li>Huge image size (~1.5+ GB) &amp; slow Render cold starts.</li>
+              </ul>
+            </div>
+            <div class="stage-box" style="margin-top:auto;">
+              <h3>Local Stack via Docker Compose</h3>
+              <pre class="code" style="margin-top:8px;">docker compose -f docker/docker-compose.yml up --build
+# API -> http://localhost:8000 (/docs, /ready, /predict)
+# UI  -> http://localhost:8501 (Streamlit 9-Field Gauge)</pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="stage-box builder">
+              <span class="tag" style="background:rgba(56,189,248,0.2);color:var(--cyan);">STAGE 1 — BUILDER (Discarded!)</span>
+              <h3>python:3.12-slim-bookworm + uv:0.11.6</h3>
+              <pre class="code" style="margin-top:8px;">FROM python:3.12-slim-bookworm AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.11.6 /uv /uvx /bin/
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY src configs params.yaml ./
+RUN uv sync --frozen --no-dev</pre>
+            </div>
+            <div style="text-align:center;font-family:var(--font-mono);font-size:12px;color:var(--green);font-weight:800;">
+              ↓ COPY --from=builder --chown=appuser:appuser /app /app ↓
+            </div>
+            <div class="stage-box runtime">
+              <span class="tag" style="background:rgba(16,185,129,0.2);color:var(--green);">STAGE 2 — SLIM NON-ROOT RUNTIME (Trivy Clean ✓)</span>
+              <h3>Patched Debian + Zero System pip + USER appuser</h3>
+              <pre class="code" style="margin-top:8px;">FROM python:3.12-slim-bookworm AS runtime
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends libgomp1 curl \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.12/site-packages/pip* \
+    && useradd --create-home appuser
+USER appuser
+CMD ["uvicorn", "telco_churn.api.app:app", "--host", "0.0.0.0", "--port", "8000"]</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let modelLoaded = false;
+    let curReq = "ready";
+
+    function setModelEnv(loaded) {
+      modelLoaded = loaded;
+      document.getElementById("envUnset").className = "env-btn" + (!loaded ? " active bad" : "");
+      document.getElementById("envPin").className = "env-btn" + (loaded ? " active ok" : "");
+      renderReq();
+    }
+
+    function pickReq(req) {
+      curReq = req;
+      document.querySelectorAll(".req-btn").forEach(b => b.classList.remove("selected"));
+      document.getElementById("r-" + req).classList.add("selected");
+      renderReq();
+    }
+
+    function renderReq() {
+      const banner = document.getElementById("statusBanner");
+      const codeEl = document.getElementById("statusCode");
+      const noteEl = document.getElementById("statusNote");
+      const bodyEl = document.getElementById("respBody");
+      const logEl = document.getElementById("logBox");
+
+      if (curReq === "health") {
+        banner.className = "status-banner s200";
+        codeEl.textContent = "HTTP 200 OK"; noteEl.textContent = "Liveness Probe";
+        bodyEl.textContent = JSON.stringify({ status: "ok" }, null, 2);
+        logEl.textContent = '{"event": "health_ok", "level": "info"}';
+        return;
+      }
+      if (curReq === "train") {
+        banner.className = "status-banner s404";
+        codeEl.textContent = "HTTP 404 Not Found"; noteEl.textContent = "No /train in FastAPI!";
+        bodyEl.textContent = JSON.stringify({ detail: "Not Found" }, null, 2);
+        logEl.textContent = 'Training runs exclusively via DVC + GitHub Actions CT (train.yml), never inside FastAPI.';
+        return;
+      }
+      if (!modelLoaded && (curReq === "ready" || curReq === "predict" || curReq === "batch")) {
+        banner.className = "status-banner s503";
+        codeEl.textContent = "HTTP 503 Service Unavailable"; noteEl.textContent = "Fail-Closed — No Silent Stub!";
+        bodyEl.textContent = JSON.stringify({ detail: "MODEL_VERSION env var is not set. Resolve @champion to an integer MODEL_VERSION before starting the API." }, null, 2);
+        logEl.textContent = '{"event": "model_load_failed", "detail": "MODEL_VERSION env var is not set", "level": "error"}';
+        return;
+      }
+      if (curReq === "ready") {
+        banner.className = "status-banner s200";
+        codeEl.textContent = "HTTP 200 OK"; noteEl.textContent = "Pinned Model + App Lineage Ready";
+        bodyEl.textContent = JSON.stringify({ status: "ready", model_version: "1", threshold: 0.5124, app_version: "0.1.0", git_sha: "8944a67" }, null, 2);
+        logEl.textContent = '{"event": "model_loaded", "model_version": "1", "threshold": 0.5124, "level": "info"}';
+      } else if (curReq === "predict") {
+        banner.className = "status-banner s200";
+        codeEl.textContent = "HTTP 200 OK"; noteEl.textContent = "Scored + Local SHAP Drivers";
+        bodyEl.textContent = JSON.stringify({
+          churn_probability: 0.8857, predicted_churn: true, risk_band: "HIGH",
+          model_version: "1", threshold: 0.5124,
+          top_drivers: [
+            { feature: "Contract_Month-to-month", impact: 0.7995 },
+            { feature: "tenure", impact: 0.4910 },
+            { feature: "MonthlyCharges", impact: 0.3281 }
+          ],
+          request_id: "5ad62b94-628e-4387-838e-2f47462de6a5"
+        }, null, 2);
+        logEl.textContent = '{"event": "prediction_served", "request_id": "5ad62b94-...", "model_version": "1", "churn_probability": 0.8857, "risk_band": "HIGH", "latency_ms": 18.4, "level": "info"}  // ZERO raw customer features!';
+      } else if (curReq === "invalid") {
+        banner.className = "status-banner s422";
+        codeEl.textContent = "HTTP 422 Unprocessable Entity"; noteEl.textContent = "Pydantic 9-Feature Contract Rejected";
+        bodyEl.textContent = JSON.stringify({ detail: [{ loc: ["body", "Contract"], msg: "Input should be 'Month-to-month', 'One year' or 'Two year'", input: "Weekly" }] }, null, 2);
+        logEl.textContent = 'Rejected at Pydantic boundary before touching ML pipeline — zero wasted inference compute.';
+      } else if (curReq === "batch") {
+        banner.className = "status-banner s422";
+        codeEl.textContent = "HTTP 422 Unprocessable Entity"; noteEl.textContent = "Bounded Stream Read Aborted at 10 MB";
+        bodyEl.textContent = JSON.stringify({ detail: "Upload exceeds limit of 10 MB." }, null, 2);
+        logEl.textContent = 'file.file.read(max_bytes + 1) aborted immediately without loading full payload into RAM!';
+      }
+    }
+
+    function switchView(v) {
+      document.getElementById("view-api").classList.toggle("active", v === "api");
+      document.getElementById("view-doc").classList.toggle("active", v === "doc");
+      document.getElementById("tabApi").classList.toggle("active", v === "api");
+      document.getElementById("tabDoc").classList.toggle("active", v === "doc");
+    }
+    function toggleTheme() {
+      const r = document.documentElement;
+      const next = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      r.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+    }
+    function toggleHud() {
+      document.body.classList.toggle("hud-hidden");
+      document.getElementById("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "1") switchView("api");
+      else if (e.key === "2") switchView("doc");
+      else if (e.key === "d" || e.key === "D") toggleTheme();
+      else if (e.key === "h" || e.key === "H") toggleHud();
+    });
+
+    renderReq();
+  </script>
+</body>
+</html>
