@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 3 Interactive Visualizer — OOF Threshold &amp; MLflow @champion Gate</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --purple: #8b5cf6; --cyan: #38bdf8; --green: #10b981; --amber: #f59e0b; --red: #ef4444;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --purple: #7c3aed; --cyan: #0284c7; --green: #059669; --amber: #d97706; --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text); user-select: none;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); z-index: 20; transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: absolute; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 12px var(--purple); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tools-strip { display: flex; align-items: center; gap: 6px; }
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-elev); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--purple); transform: translateY(-1px); }
+    .btn.active { background: var(--purple); border-color: var(--purple); color: #ffffff; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.85; }
+
+    .main { flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .preset-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .preset-btn {
+      padding: 7px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--purple); background: rgba(139, 92, 246, 0.16); color: var(--purple); }
+
+    .lab-grid { flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; min-height: 0; }
+    .card {
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi {
+      background: var(--surface-elev); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; font-family: var(--font-mono); margin-top: 2px; }
+
+    .slider-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--purple); cursor: pointer; }
+
+    .rule-row {
+      display: flex; align-items: center; justify-content: space-between; padding: 9px 12px;
+      border-radius: 10px; background: var(--surface-elev); border: 1px solid var(--border); font-size: 12.5px;
+    }
+    .rule-row.ok { border-color: var(--green); }
+    .rule-row.fail { border-color: var(--red); }
+    .pill { padding: 2px 9px; border-radius: 999px; font-family: var(--font-mono); font-size: 11px; font-weight: 800; }
+    .pill.ok { background: var(--green); color: #052e16; }
+    .pill.fail { background: var(--red); color: #fff; }
+
+    .verdict-box {
+      border-radius: 14px; padding: 16px; border: 2px solid var(--border); text-align: center;
+    }
+    .verdict-box.champ { background: rgba(16, 185, 129, 0.14); border-color: var(--green); }
+    .verdict-box.chal { background: rgba(245, 158, 11, 0.14); border-color: var(--amber); }
+    .verdict-title { font-size: 1.35rem; font-weight: 800; font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <!-- Inline Brand Logos -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="ico-optuna" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#1D4ED8"/><path d="M4 11c1.2-4.2 2.8-6 4-6s2.8 1.8 4 6" fill="none" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="5" r="1.5" fill="#FDE047"/></symbol>
+      <symbol id="ico-lgbm" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#047857"/><path d="M9.2 2.8 4.8 8.6h3.1L6.8 13.2l4.4-5.8H8.1l1.1-4.6z" fill="#FACC15"/></symbol>
+      <symbol id="ico-shap" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#1E293B"/><rect x="3" y="4" width="6" height="2.2" rx="1" fill="#F43F5E"/><rect x="7" y="7" width="6" height="2.2" rx="1" fill="#38BDF8"/><rect x="4" y="10" width="7" height="2.2" rx="1" fill="#F43F5E"/></symbol>
+      <symbol id="ico-mlflow" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#0194E2"/><path d="M4.2 10.5c.8-3.2 2.4-5 4.8-5h1.5M9.2 3.8 11.4 5.5 9.2 7.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="title">Episode 3: OOF Threshold Policy &amp; MLflow @champion Gate</div>
+          <div class="sub">telco-churn-mlops (ep-03-optuna-mlflow) · Santosh Analytics</div>
+        </div>
+        <div class="tools-strip">
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-optuna"/></svg>Optuna</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-lgbm"/></svg>LightGBM</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-shap"/></svg>SHAP</span>
+          <span class="tool-badge"><svg width="14" height="14"><use href="#ico-mlflow"/></svg>MLflow</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn active" id="tabThr" onclick="switchView('thr')">1. OOF Threshold Lab <kbd>1</kbd></button>
+        <button class="btn" id="tabGate" onclick="switchView('gate')">2. @champion Gate <kbd>2</kbd></button>
+        <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light <kbd>D</kbd></button>
+        <button class="btn" id="btnHud" onclick="toggleHud()">HUD <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VIEW 1: OOF THRESHOLD LAB -->
+      <section id="view-thr" class="view active">
+        <div class="preset-bar">
+          <button class="preset-btn" onclick="setThr(0.95)">Dummy Accuracy Trap (0% Recall!)</button>
+          <button class="preset-btn" onclick="setThr(0.15)">Degenerate Low Cutoff (0.15 — Gaming!)</button>
+          <button class="preset-btn active" onclick="setThr(0.5124)">Winning OOF Policy Cutoff (0.5124)</button>
+          <button class="preset-btn" onclick="setThr(0.75)">Conservative Cutoff (0.75)</button>
+        </div>
+
+        <div class="lab-grid">
+          <div class="card">
+            <div class="slider-wrap">
+              <div class="slider-head">
+                <span>Operating Decision Threshold (fitted on OOF predictions)</span>
+                <span style="font-family:var(--font-mono);color:var(--purple);" id="thrReadout">0.5124</span>
+              </div>
+              <input type="range" id="thrSlider" min="0.05" max="0.95" step="0.005" value="0.5124" oninput="renderThreshold()" />
+            </div>
+
+            <svg id="curveSvg" viewBox="0 0 640 310" style="width:100%;flex:1;">
+              <!-- Grid -->
+              <line x1="50" y1="20" x2="50" y2="270" stroke="var(--border)" stroke-width="1.5"/>
+              <line x1="50" y1="270" x2="610" y2="270" stroke="var(--border)" stroke-width="1.5"/>
+              <!-- Policy floor lines -->
+              <line x1="50" y1="107.5" x2="610" y2="107.5" stroke="var(--amber)" stroke-dasharray="5 5" stroke-width="1.4"/>
+              <text x="58" y="102" fill="var(--amber)" font-size="10.5" font-family="var(--font-mono)">target_recall = 0.65</text>
+              <line x1="50" y1="157.5" x2="610" y2="157.5" stroke="var(--cyan)" stroke-dasharray="5 5" stroke-width="1.4"/>
+              <text x="58" y="152" fill="var(--cyan)" font-size="10.5" font-family="var(--font-mono)">min_precision = 0.45 (anti-gaming floor)</text>
+              <!-- Curves -->
+              <path id="pathRec" fill="none" stroke="var(--amber)" stroke-width="2.6"/>
+              <path id="pathPrec" fill="none" stroke="var(--cyan)" stroke-width="2.6"/>
+              <path id="pathF1" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-dasharray="6 4"/>
+              <!-- Cursor -->
+              <line id="cursorLine" x1="330" y1="20" x2="330" y2="270" stroke="var(--red)" stroke-width="2.5"/>
+              <circle id="dotRec" r="5" fill="var(--amber)"/>
+              <circle id="dotPrec" r="5" fill="var(--cyan)"/>
+              <circle id="dotF1" r="5" fill="var(--green)"/>
+              <!-- Legend -->
+              <text x="450" y="34" fill="var(--amber)" font-size="11" font-weight="700">● Recall</text>
+              <text x="510" y="34" fill="var(--cyan)" font-size="11" font-weight="700">● Precision</text>
+              <text x="580" y="34" fill="var(--green)" font-size="11" font-weight="700">● F1</text>
+              <text x="330" y="298" text-anchor="middle" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">Decision Threshold (0.05 → 0.95)</text>
+            </svg>
+          </div>
+
+          <div class="card">
+            <div class="kpi-grid">
+              <div class="kpi"><div class="kpi-label">Churn Recall</div><div class="kpi-val" id="kRec" style="color:var(--amber)">75.4%</div></div>
+              <div class="kpi"><div class="kpi-label">Churn Precision</div><div class="kpi-val" id="kPrec" style="color:var(--cyan)">54.0%</div></div>
+              <div class="kpi"><div class="kpi-label">F1 Score</div><div class="kpi-val" id="kF1" style="color:var(--green)">0.6295</div></div>
+              <div class="kpi"><div class="kpi-label">Accuracy</div><div class="kpi-val" id="kAcc">76.4%</div></div>
+            </div>
+            <div class="rule-row" id="rRec"><span>Policy: Recall ≥ 0.65</span><span class="pill ok" id="pRec">PASS</span></div>
+            <div class="rule-row" id="rPrec"><span>Anti-Gaming: Precision ≥ 0.45</span><span class="pill ok" id="pPrec">PASS</span></div>
+            <div class="kpi" style="margin-top:auto;">
+              <div class="kpi-label">Illustrative Retention Net Benefit (per 1,409 customers)</div>
+              <div class="kpi-val" id="kBiz" style="color:var(--green)">₹1,25,600</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px;">Assumptions: ₹300 cost · ₹5,000 churn value · 20% save rate (illustrative only)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MLFLOW @CHAMPION PROMOTION GATE -->
+      <section id="view-gate" class="view">
+        <div class="preset-bar">
+          <button class="preset-btn active" onclick="setGatePreset(0.6596, 0.754, 0.5402, 0.0)">Real v1 Candidate (First Champion)</button>
+          <button class="preset-btn" onclick="setGatePreset(0.6620, 0.760, 0.545, 0.6596)">Weak Delta (+0.0024 &lt; 0.005 → BLOCKED)</button>
+          <button class="preset-btn" onclick="setGatePreset(0.7000, 0.520, 0.620, 0.6596)">Low Recall (0.52 &lt; 0.65 → BLOCKED)</button>
+          <button class="preset-btn" onclick="setGatePreset(0.6750, 0.770, 0.560, 0.6596)">Strong v2 Upgrade (+0.0154 → PROMOTED)</button>
+        </div>
+
+        <div class="lab-grid">
+          <div class="card">
+            <h3>Adjust Candidate &amp; Current @champion Metrics</h3>
+            <div class="slider-wrap">
+              <div class="slider-head"><span>Candidate PR-AUC</span><span id="vPr" style="font-family:var(--font-mono)">0.6596</span></div>
+              <input type="range" id="gPr" min="0.50" max="0.80" step="0.001" value="0.6596" oninput="renderGate()" />
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-head"><span>Candidate Recall</span><span id="vRe" style="font-family:var(--font-mono)">0.7540</span></div>
+              <input type="range" id="gRe" min="0.30" max="0.95" step="0.005" value="0.754" oninput="renderGate()" />
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-head"><span>Candidate Precision</span><span id="vPc" style="font-family:var(--font-mono)">0.5402</span></div>
+              <input type="range" id="gPc" min="0.25" max="0.85" step="0.005" value="0.5402" oninput="renderGate()" />
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-head"><span>Current @champion PR-AUC (0 = none yet)</span><span id="vCh" style="font-family:var(--font-mono)">None</span></div>
+              <input type="range" id="gCh" min="0.00" max="0.75" step="0.001" value="0.00" oninput="renderGate()" />
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>register.py Promotion Gate Verdict</h3>
+            <div class="rule-row" id="gr1"><span>PR-AUC ≥ 0.6300</span><span class="pill ok" id="gp1">PASS</span></div>
+            <div class="rule-row" id="gr2"><span>Recall ≥ 0.6500</span><span class="pill ok" id="gp2">PASS</span></div>
+            <div class="rule-row" id="gr3"><span>Precision ≥ 0.4500</span><span class="pill ok" id="gp3">PASS</span></div>
+            <div class="rule-row" id="gr4"><span>Beats @champion by ≥ +0.005</span><span class="pill ok" id="gp4">PASS</span></div>
+
+            <div class="verdict-box champ" id="verdictBox" style="margin-top:auto;">
+              <div class="verdict-title" id="verdictTitle">PROMOTED → @champion</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:6px;" id="verdictSub">
+                All promotion floors passed. Registry alias updated &amp; docs/MODEL_CARD.md refreshed.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Smooth realistic Telco holdout curve model calibrated to real LightGBM point (0.5124 -> R=0.754, P=0.5402)
+    function metricsAt(t) {
+      if (t >= 0.94) return { rec: 0.0, prec: 0.0, f1: 0.0, acc: 0.7346, targeted: 0, tp: 0 };
+      const rec = Math.max(0.02, Math.min(0.99, 1 / (1 + Math.exp(6.1 * (t - 0.695)))));
+      const prec = Math.max(0.265, Math.min(0.86, 0.265 + 0.59 * (1 / (1 + Math.exp(-5.4 * (t - 0.54))))));
+      const f1 = (rec + prec) > 0 ? (2 * rec * prec) / (rec + prec) : 0;
+      const tp = Math.round(374 * rec);
+      const targeted = Math.max(tp, Math.round(tp / Math.max(prec, 0.01)));
+      const fp = Math.max(0, targeted - tp);
+      const fn = 374 - tp;
+      const acc = Math.max(0.265, Math.min(0.82, (1409 - fp - fn) / 1409));
+      return { rec, prec, f1, acc, targeted, tp };
+    }
+
+    function xPos(t) { return 50 + ((t - 0.05) / 0.90) * 560; }
+    function yPos(v) { return 270 - v * 250; }
+
+    function buildCurves() {
+      let dRec = "", dPrec = "", dF1 = "";
+      for (let i = 0; i <= 90; i++) {
+        const t = 0.05 + i * 0.01;
+        const m = metricsAt(t);
+        const x = xPos(t).toFixed(1);
+        dRec += (i === 0 ? "M" : "L") + `${x} ${yPos(m.rec).toFixed(1)} `;
+        dPrec += (i === 0 ? "M" : "L") + `${x} ${yPos(m.prec).toFixed(1)} `;
+        dF1 += (i === 0 ? "M" : "L") + `${x} ${yPos(m.f1).toFixed(1)} `;
+      }
+      document.getElementById("pathRec").setAttribute("d", dRec);
+      document.getElementById("pathPrec").setAttribute("d", dPrec);
+      document.getElementById("pathF1").setAttribute("d", dF1);
+    }
+
+    function setThr(val) {
+      document.getElementById("thrSlider").value = val;
+      renderThreshold();
+    }
+
+    function renderThreshold() {
+      const t = Number(document.getElementById("thrSlider").value);
+      const m = metricsAt(t);
+      document.getElementById("thrReadout").textContent = t.toFixed(4);
+      document.getElementById("kRec").textContent = (m.rec * 100).toFixed(1) + "%";
+      document.getElementById("kPrec").textContent = (m.prec * 100).toFixed(1) + "%";
+      document.getElementById("kF1").textContent = m.f1.toFixed(4);
+      document.getElementById("kAcc").textContent = (m.acc * 100).toFixed(1) + "%";
+
+      const net = Math.round(m.tp * 0.20 * 5000 - m.targeted * 300);
+      const bizEl = document.getElementById("kBiz");
+      bizEl.textContent = (net < 0 ? "-₹" : "₹") + Math.abs(net).toLocaleString("en-IN");
+      bizEl.style.color = net >= 0 ? "var(--green)" : "var(--red)";
+
+      const okR = m.rec >= 0.65, okP = m.prec >= 0.45;
+      document.getElementById("rRec").className = "rule-row " + (okR ? "ok" : "fail");
+      document.getElementById("pRec").className = "pill " + (okR ? "ok" : "fail");
+      document.getElementById("pRec").textContent = okR ? "PASS" : "FAIL";
+      document.getElementById("rPrec").className = "rule-row " + (okP ? "ok" : "fail");
+      document.getElementById("pPrec").className = "pill " + (okP ? "ok" : "fail");
+      document.getElementById("pPrec").textContent = okP ? "PASS" : "FAIL";
+
+      const cx = xPos(t).toFixed(1);
+      document.getElementById("cursorLine").setAttribute("x1", cx);
+      document.getElementById("cursorLine").setAttribute("x2", cx);
+      document.getElementById("dotRec").setAttribute("cx", cx);
+      document.getElementById("dotRec").setAttribute("cy", yPos(m.rec).toFixed(1));
+      document.getElementById("dotPrec").setAttribute("cx", cx);
+      document.getElementById("dotPrec").setAttribute("cy", yPos(m.prec).toFixed(1));
+      document.getElementById("dotF1").setAttribute("cx", cx);
+      document.getElementById("dotF1").setAttribute("cy", yPos(m.f1).toFixed(1));
+    }
+
+    function setGatePreset(pr, re, pc, ch) {
+      document.getElementById("gPr").value = pr;
+      document.getElementById("gRe").value = re;
+      document.getElementById("gPc").value = pc;
+      document.getElementById("gCh").value = ch;
+      renderGate();
+    }
+
+    function setRule(idx, ok) {
+      document.getElementById("gr" + idx).className = "rule-row " + (ok ? "ok" : "fail");
+      const p = document.getElementById("gp" + idx);
+      p.className = "pill " + (ok ? "ok" : "fail");
+      p.textContent = ok ? "PASS" : "FAIL";
+    }
+
+    function renderGate() {
+      const pr = Number(document.getElementById("gPr").value);
+      const re = Number(document.getElementById("gRe").value);
+      const pc = Number(document.getElementById("gPc").value);
+      const ch = Number(document.getElementById("gCh").value);
+      document.getElementById("vPr").textContent = pr.toFixed(4);
+      document.getElementById("vRe").textContent = re.toFixed(4);
+      document.getElementById("vPc").textContent = pc.toFixed(4);
+      document.getElementById("vCh").textContent = ch <= 0.001 ? "None (first model)" : ch.toFixed(4);
+
+      const ok1 = pr >= 0.63, ok2 = re >= 0.65, ok3 = pc >= 0.45;
+      const ok4 = ch <= 0.001 ? true : pr >= ch + 0.005;
+      setRule(1, ok1); setRule(2, ok2); setRule(3, ok3); setRule(4, ok4);
+
+      const passed = ok1 && ok2 && ok3 && ok4;
+      const box = document.getElementById("verdictBox");
+      box.className = "verdict-box " + (passed ? "champ" : "chal");
+      document.getElementById("verdictTitle").textContent = passed ? "PROMOTED → @champion" : "BLOCKED → @challenger";
+      document.getElementById("verdictSub").textContent = passed
+        ? "All promotion gates passed! @champion updated & docs/MODEL_CARD.md refreshed."
+        : "One or more gates failed. Candidate stored as @challenger; production @champion stays protected!";
+    }
+
+    function switchView(v) {
+      document.getElementById("view-thr").classList.toggle("active", v === "thr");
+      document.getElementById("view-gate").classList.toggle("active", v === "gate");
+      document.getElementById("tabThr").classList.toggle("active", v === "thr");
+      document.getElementById("tabGate").classList.toggle("active", v === "gate");
+    }
+    function toggleTheme() {
+      const r = document.documentElement;
+      const next = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      r.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").innerHTML = next === "dark" ? '☀ Light <kbd>D</kbd>' : '🌙 Dark <kbd>D</kbd>';
+    }
+    function toggleHud() {
+      document.body.classList.toggle("hud-hidden");
+      document.getElementById("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "1") switchView("thr");
+      else if (e.key === "2") switchView("gate");
+      else if (e.key === "d" || e.key === "D") toggleTheme();
+      else if (e.key === "h" || e.key === "H") toggleHud();
+    });
+
+    buildCurves();
+    renderThreshold();
+    renderGate();
+  </script>
+</body>
+</html>
