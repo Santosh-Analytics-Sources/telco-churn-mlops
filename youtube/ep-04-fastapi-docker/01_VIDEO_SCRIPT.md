@@ -3,7 +3,8 @@
 **Series:** End-to-End Telco Churn MLOps  
 **Channel:** Santosh Analytics  
 **Episode:** 04 – Model Serving, Streamlit UI & Docker Compose (`ep-04-fastapi-docker`)  
-**Target duration:** 30–35 minutes  
+**Target duration:** 36–41 minutes  
+**🤔 Kyun? boxes:** Har major step ke baad ek short "why" explanation (blockquote). Video lamba lage toh har box self-contained hai — shorten ya skip kar sakte hain. *(Part timestamps neeche purane hain; recording ke baad update kijiye.)*  
 **Language:** Hinglish (English technical terminology)  
 **Audience:** Data Analysts, Data Scientists, ML Engineers and aspiring MLOps Engineers  
 **Production Setup:** Windows 11 · OBS Studio · DaVinci Resolve Free · Kreo Owl 4K Pro · Hollyland Lark A1
@@ -55,6 +56,16 @@ Dekhiye 4 critical production contracts:
 3. **Strict 9-Feature Validation:** Agar client `Contract: "Weekly"` ya extra unknown field `gender: "Female"` bheje, toh Pydantic immediately crisp **`422 Unprocessable Entity`** return karta hai.
 4. **Safe Stdout JSON Logging:** `structlog` sirf operational metadata (`request_id`, `model_version`, `churn_probability`, `risk_band`, `latency_ms`) stdout par print karta hai — **zero raw customer PII**!
 
+> **🤔 Kyun API, model seedha app mein kyun nahi?**
+> - API ek "darwaza" hai: website, mobile app, CRM ya Excel — koi bhi HTTP se score le sakta hai, bina Python ya `mlflow.db` ke. Model ek jagah rehta hai, use sab karte hain.
+> - **Kyun FastAPI?** Ye Pydantic par bana hai — toh Episode 1 ka `CustomerFeatures` contract *bina extra code* ke input validation ban jaata hai. Upar se free interactive docs (`/docs`) milte hain.
+>
+> **🤔 Kyun "fail-closed" (`503`)?**
+> - **Galat answer, koi answer na hone se zyada bura hai.** Agar model load fail ho aur server dummy score (jaise hamesha `0.5`) de, toh business galat customers ko offers bhejta rahega aur kisi ko pata bhi nahi chalega. `503` turant shor machata hai — aur Render broken server par traffic bhejta hi nahi.
+> - **Kyun `/health` aur `/ready` alag?** `/health` = "process zinda hai" (restart ki zaroorat nahi). `/ready` = "model load hai, traffic bhejo". Ek server zinda ho sakta hai lekin ready nahi — dono ka matlab alag hai.
+>
+> **🤔 Kyun koi `/train` endpoint nahi?** Training minutes leti hai aur bohot CPU khaati hai. API par chalaoge toh us dauraan saare users ke predictions slow ya band. Training ki jagah DVC + GitHub Actions hai (Episode 5), with review.
+
 ---
 
 # PART 3 – CODE WALKTHROUGH: CONTRACTS, PREDICTOR & APP (6:00–12:30)
@@ -70,11 +81,20 @@ Chaliye charon concise modules dekhte hain (~80–150 lines each):
 2. **`src/telco_churn/api/logging.py`:**
    - `structlog` JSONRenderer to `sys.stdout` — ephemeral Render disks par bhi 100% safe!
 3. **`src/telco_churn/api/predictor.py`:**
-   - `load_pinned_model()` exact `models:/telco-churn-classifier/<MODEL_VERSION>` load karta hai aur MLflow version tag se persisted OOF `threshold` (`0.5124`) padhta hai.
+   - `load_pinned_model()` exact `telco-churn-classifier` version `<MODEL_VERSION>` load karta hai aur MLflow version tag se persisted OOF `threshold` (`0.5124`) padhta hai.
+   - Chhota sa helper `_model_uri()`: local MLflow model files ka *poora Windows path* (`D:/...`) yaad rakhta hai, jo Docker container ke andar exist hi nahi karta. Isliye agar model files `./mlruns` mein mil jaayein (laptop par bhi, aur container mein bhi jahan `mlruns/` mount hota hai), toh wahan se load hota hai; warna normal registry address (jaise DagsHub).
    - `shap.TreeExplainer` se har customer ke liye top 5 local SHAP drivers compute karta hai!
 4. **`src/telco_churn/api/app.py`:**
    - Lifespan startup par model load hota hai.
    - `POST /predict/batch` ek sync `def` handler hai (taaki pandas/sklearn async event loop block na kare!) aur `file.file.read(max_bytes + 1)` use karta hai — matlab agar koi 500 MB ki file upload kare toh server OOM hone se pehle hi 10 MB par reject (`422`) kar deta hai!
+
+> **🤔 Kyun ye design choices?**
+> - **Kyun model *startup* par load (lifespan), har request par nahi?** Model load hone mein kuch seconds lagte hain. Har request par load karte toh har prediction slow. Ek baar load, hazaar baar use.
+> - **Kyun `MODEL_VERSION` env var?** Code badle bina version badal sakte ho — aur Episode 5 mein CD pipeline bas ye ek variable set karke deploy aur rollback karti hai.
+> - **Kyun threshold ke saath risk bands bhi?** Threshold ek Yes/No decision deta hai. Lekin retention team ko *priority* chahiye — pehle HIGH waalon ko call karo, phir MEDIUM. Bands wahi kaam karte hain.
+> - **Kyun local SHAP drivers response mein?** Call-center agent customer se baat karte waqt bol sake: "Aapka month-to-month plan hai, chaliye 1-year plan offer karte hain" — sirf ek number se ye baat nahi ho sakti.
+> - **Kyun logs stdout par aur JSON mein?** Containers ki disk temporary hoti hai — restart par files gayab. Docker aur Render stdout khud collect karte hain. JSON format search aur filter karne mein easy hai. Aur raw customer data kabhi log nahi hota — privacy.
+> - **Kyun batch limits (10 MB, 5,000 rows)?** Bina limit ke ek badi file poora server ka RAM kha sakti hai aur baaki sab users ke liye API gir jaati.
 
 ---
 
@@ -148,6 +168,12 @@ Browser mein `http://localhost:8501` dekhiye:
 3. **Tab 2 — Batch CSV Scoring:**
    - Ek sample CSV upload kijiye → API `POST /predict/batch` score karta hai → KPI summary (`Customers Scored`, `Predicted Churn`, `High-Risk Share`) + preview table + **Download Scored CSV** button!
 
+> **🤔 Kyun Streamlit, aur woh API ko call kyun karta hai?**
+> - **Kyun Streamlit?** Sirf Python mein ek usable web UI — HTML/JavaScript seekhe bina. Data team ke liye perfect demo tool.
+> - **Kyun UI khud model load nahi karta?** Agar UI aur API dono model load karein, toh do jagah logic, do jagah bugs, aur kabhi dono alag versions chala rahe honge. UI sirf ek "form" hai; saari validation aur scoring API karta hai — **ek source of truth**.
+> - **Kyun dropdowns `ALLOWED_CATEGORIES` se?** Wahi Episode 1 wala contract — UI kabhi aisi value bhej hi nahi sakta jo model ne dekhi na ho.
+> - **Kyun `TotalCharges` estimate toggle?** Asli billing history har user ko yaad nahi hoti, toh estimate convenience hai — lekin hum saaf likhte hain ki yeh *approximation* hai, aur asli value daalne ka option dete hain. Honest UI.
+
 ---
 
 # PART 6 – MULTI-STAGE NON-ROOT DOCKER & DOCKER COMPOSE (22:30–27:00)
@@ -167,6 +193,16 @@ Docker Desktop chal raha ho toh local full stack ek command mein start hota hai:
 ```powershell
 docker compose -f docker/docker-compose.yml up --build
 ```
+
+> **🤔 Kyun Docker, aur Dockerfile mein ye sab kyun?**
+> - **Kyun Docker?** "Mere laptop par toh chal raha tha!" problem ka ilaaj. Container ke andar Python version, libraries, OS packages — sab fixed. Jo aapke laptop par chala, wahi exact cheez Render par chalegi.
+> - **Kyun multi-stage?** Builder stage mein installation tools chahiye, runtime mein nahi. Sirf ready `.venv` aage copy karne se image chhoti aur kam attack surface wali banti hai.
+> - **Kyun `uv sync --frozen`?** Lockfile se exact versions install — aur agar lockfile purani ho toh build *fail* ho jaata hai, chupchaap naye versions install nahi karta.
+> - **Kyun pehle sirf `pyproject.toml` + `uv.lock` copy, code baad mein?** Docker har step cache karta hai. Code badla lekin dependencies nahi, toh lamba install step cache se aata hai — rebuild seconds mein.
+> - **Kyun `UV_HTTP_TIMEOUT=300`?** Slow internet par bade packages download karte waqt default 30-second timeout fail ho jaata tha — 5 minute dene se build reliable ho gaya.
+> - **Kyun non-root `appuser`?** Agar koi app mein security bug dhoondh le, toh bhi use container ke andar admin (root) power nahi milti.
+> - **Kyun `mlflow.db` aur `mlruns/` mount (volume)?** Model image ke andar "bake" nahi kiya — image sirf code hai, model bahar se aata hai. Isliye naya model deploy karne ke liye image dobara build nahi karni padti, bas `MODEL_VERSION` badlo.
+> - **Kyun UI `depends_on: service_healthy`?** UI tab start hota hai jab API ka health check pass ho jaaye — warna UI khulte hi "API not reachable" error dikhata.
 
 ---
 
@@ -195,6 +231,8 @@ Dekhiye ye tests automatically verify karte hain:
 1. **PowerShell env var syntax:** Linux/Mac ka `MODEL_VERSION=1 uvicorn ...` PowerShell mein nahi chalta — Windows PowerShell mein `$env:MODEL_VERSION = "1"` alag line par set kijiye!
 2. **Streamlit cannot reach API:** Check kijiye ki FastAPI `http://localhost:8000` par chal raha hai (Docker Compose ke andar `API_BASE_URL=http://api:8000` automatically set hai).
 3. **`/ready` returns `503`:** Ya toh `MODEL_VERSION` set nahi hai, ya `mlflow.db` mein woh version exist nahi karta! Episode 3 ka `dvc repro` run karke `v1` register kijiye.
+4. **`docker compose up` par "port is already allocated":** Aapke laptop par koi aur program pehle se port `8000` use kar raha hai. Ya toh use band kijiye, ya `docker/docker-compose.yml` mein `"8000:8000"` ko `"8001:8000"` kar dijiye aur `http://localhost:8001` kholiye.
+5. **Docker build mein download timeout:** Slow internet par bade packages ke liye humne Dockerfiles mein `UV_HTTP_TIMEOUT=300` set kiya hai. Phir bhi fail ho toh bas build dobara chalaiye — pehle download hue layers cache se aayenge.
 
 ---
 

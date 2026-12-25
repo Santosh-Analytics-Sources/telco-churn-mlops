@@ -26,7 +26,8 @@ def configure_mlflow(experiment_name: str = "telco-churn-mlops") -> str:
     """Point MLflow at DagsHub/remote URI if set, else local SQLite store (relative mlruns)."""
     uri = load_env().mlflow_tracking_uri or DEFAULT_LOCAL_TRACKING_URI
     mlflow.set_tracking_uri(uri)
-    # Use relative ./mlruns for local SQLite so artifact paths also resolve inside Docker
+    # Keep local artifacts in ./mlruns (MLflow stores the absolute path; the API maps it
+    # back to ./mlruns so the same files also load inside Docker, see api/predictor.py)
     if uri == DEFAULT_LOCAL_TRACKING_URI and mlflow.get_experiment_by_name(experiment_name) is None:
         mlflow.create_experiment(experiment_name, artifact_location="./mlruns")
     mlflow.set_experiment(experiment_name)
@@ -80,9 +81,9 @@ def run_tuning(
 
     # Compute majority/minority class ratio (~2.77) to bound scale_pos_weight search range
     pos_ratio = float((y_train == 0).sum() / max(int((y_train == 1).sum()), 1))
+    # Seeded TPE sampler: Optuna learns from past trials, and the same seed gives the same result
     sampler = optuna.samplers.TPESampler(seed=params.tuning.sampler_seed)
-    pruner = optuna.pruners.MedianPruner(n_startup_trials=5)
-    study = optuna.create_study(direction="maximize", sampler=sampler, pruner=pruner)
+    study = optuna.create_study(direction="maximize", sampler=sampler)
 
     with mlflow.start_run(run_name="optuna-lgbm-tuning"):
         mlflow.log_params({"n_trials": params.tuning.n_trials, "n_splits": params.split.n_splits})

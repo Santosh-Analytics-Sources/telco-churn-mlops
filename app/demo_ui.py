@@ -127,7 +127,7 @@ def main() -> None:
                         fig = _render_risk_gauge(
                             data["churn_probability"], data["risk_band"], data["threshold"]
                         )
-                        st.plotly_chart(fig, use_container_width=True)
+                        st.plotly_chart(fig, width="stretch")
                     with c2:
                         st.metric("Model Version", f"v{data['model_version']}")
                         st.metric("Predicted Churn", "Yes" if data["predicted_churn"] else "No")
@@ -141,7 +141,7 @@ def main() -> None:
                                 title="Top Local SHAP Drivers",
                             )
                             bar.update_layout(height=260, yaxis={"autorange": "reversed"})
-                            st.plotly_chart(bar, use_container_width=True)
+                            st.plotly_chart(bar, width="stretch")
                     with st.expander("Raw API JSON Response"):
                         st.json(data)
             except httpx.HTTPError as exc:
@@ -162,7 +162,7 @@ def main() -> None:
                     k2.metric("Predicted Churn", f"{int(scored_df['predicted_churn'].sum()):,}")
                     high_pct = float((scored_df["risk_band"] == "HIGH").mean())
                     k3.metric("High-Risk Share", f"{high_pct:.1%}")
-                    st.dataframe(scored_df.head(50), use_container_width=True)
+                    st.dataframe(scored_df.head(50), width="stretch")
                     st.download_button(
                         label="Download Scored CSV",
                         data=resp.content,

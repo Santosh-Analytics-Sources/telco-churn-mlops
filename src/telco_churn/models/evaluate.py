@@ -6,10 +6,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-import matplotlib
-
-# Use headless Agg backend so PNG plots render cleanly in CI/Docker without a display
-matplotlib.use("Agg")
+# No matplotlib.use("Agg") here: this module only saves PNGs, and forcing a backend on
+# import would stop charts from showing inside notebooks (train.py sets Agg for scripts/CI)
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd

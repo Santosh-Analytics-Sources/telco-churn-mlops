@@ -3,7 +3,8 @@
 **Series:** End-to-End Telco Churn MLOps  
 **Channel:** Santosh Analytics  
 **Episode:** 02 – DVC DAG, Caching & Leak-Free `ColumnTransformer` (`ep-02-dvc-features`)  
-**Target duration:** 28–32 minutes  
+**Target duration:** 32–36 minutes  
+**🤔 Kyun? boxes:** Har major step ke baad ek short "why" explanation (blockquote). Video lamba lage toh har box self-contained hai — shorten ya skip kar sakte hain. *(Part timestamps neeche purane hain; recording ke baad update kijiye.)*  
 **Language:** Hinglish (English technical terminology)  
 **Audience:** Data Analysts, Data Scientists, ML Engineers and aspiring MLOps Engineers  
 **Production Setup:** Windows 11 · OBS Studio · DaVinci Resolve Free · Kreo Owl 4K Pro · Hollyland Lark A1
@@ -57,6 +58,12 @@ DVC do major kaam karta hai:
 
 Dekhiye visual mein — jab hum `tuning.n_trials` change karte hain, toh `ingest`, `validate`, `clean`, `split`, aur `eda` **bilkul skip** ho jaate hain! Sirf `tune` aur uske downstream stages run hote hain.
 
+> **🤔 Kyun DVC? Ek simple `run_all.bat` script kaafi kyun nahi?**
+> - **Script har baar sab kuch chalata hai.** 1 parameter badla aur poora pipeline dobara — time waste. DVC sirf badle hue hisse chalata hai.
+> - **DVC file ka *content* dekhta hai, date nahi.** `make` jaise tools file ki modified-time dekhte hain; file khol ke bina badle save kar di toh bhi rebuild. DVC content ka hash (MD5) compare karta hai — asli badlav par hi rebuild.
+> - **DVC parameters bhi track karta hai.** Kaunsa stage `params.yaml` ka kaunsa hissa use karta hai, ye DVC ko pata hai — normal script ko nahi.
+> - **"Kis data se ye model bana tha?"** — ye sawaal 3 mahine baad bhi `dvc.lock` + Git commit se answer ho jaata hai. Yahi asli **reproducibility** hai.
+
 ---
 
 # PART 3 – THE SINGLE DVC OWNER RULE (5:00–7:00)
@@ -79,6 +86,13 @@ Aur har stage mein dekhiye humne **explicit `params:` keys** diye hain:
 - `tune`: `params: [data, features, split, tuning, evaluation]`
 
 Yahi explicit scoping smart caching ko possible banati hai!
+
+> **🤔 Kyun har stage ke `params:` itne carefully likhe?**
+> - Agar har stage ko poora `params.yaml` de dete, toh `n_trials` jaisa tuning number badalne par data cleaning bhi dobara chalti — jabki cleaning ka tuning se koi lena-dena hi nahi.
+> - Rule simple hai: **stage ko wahi params do jo woh sach mein padhta hai.** Isse DVC exact jaanta hai ki kaunsa badlav kis stage ko affect karta hai.
+>
+> **🤔 Kyun ek file ka "ek hi owner"?**
+> - Agar do cheezein (ek `dvc add` aur ek `ingest` stage) dono claim karein ki `telco_churn.csv` unka output hai, toh DVC confuse ho jaata hai ki file kaun banata hai. Ek owner = koi confusion nahi.
 
 ---
 
@@ -116,6 +130,11 @@ uv run dvc push
 ```
 
 *(Note: `--local` flag aapke token ko `.dvc/config.local` mein rakhta hai jo `.gitignore`d hai — kabhi Git mein leak nahi hoga!)*
+
+> **🤔 Kyun remote storage, aur DagsHub hi kyun?**
+> - **Kyun remote?** Local cache sirf aapke laptop par hai. Teammate ya GitHub Actions ko same data chahiye toh woh `dvc pull` karke le sakte hain — bina "WhatsApp par CSV bhej do" ke.
+> - **Kyun DagsHub?** Free hai, DVC remote aur MLflow server dono ek jagah deta hai, aur cloud account (AWS/GCP) setup karne ki zaroorat nahi. Beginners ke liye sabse kam setup.
+> - **Kyun optional?** Seekhne ke liye local cache kaafi hai — pehle concept samjho, cloud baad mein.
 
 ---
 
@@ -194,7 +213,7 @@ Is problem ka bulletproof solution hai: **Scikit-learn `Pipeline` + `ColumnTrans
 
 [SCREEN: Open `src/telco_churn/features/build_pipeline.py` in VS Code]
 
-Chaliye `build_pipeline.py` ko line-by-line dekhte hain — sirf ~65 lines, crystal clear:
+Chaliye `build_pipeline.py` ko line-by-line dekhte hain — sirf ~75 lines, crystal clear:
 
 1. **Numeric Pipeline (3 features: `tenure`, `MonthlyCharges`, `TotalCharges`):**
    - `SimpleImputer(strategy="median")`
@@ -207,6 +226,14 @@ Chaliye `build_pipeline.py` ko line-by-line dekhte hain — sirf ~65 lines, crys
 4. **`build_model_pipeline(estimator)`:**
    - Har call par ek **fresh unfitted `ColumnTransformer`** ko estimator (`DummyClassifier`, `LogisticRegression`, ya `LightGBM`) ke saath ek single `sklearn.pipeline.Pipeline` mein wrap karta hai.
    - Iska bonus benefit Episode 4 mein milega: FastAPI sirf ek single MLflow Pipeline artifact load karega — preprocessing aur model 100% locked together!
+
+> **🤔 Kyun ye har ek choice?**
+> - **Kyun imputers, jab data mein 0 nulls hain?** Aaj 0 nulls hain, kal ka data aisa hi hoga — iski koi guarantee nahi. Imputer ek sasta safety net hai.
+> - **Kyun `median`, `mean` kyun nahi?** Ek-do bohot bade values (outliers) mean ko kheench lete hain; median par unka asar nahi padta.
+> - **Kyun `StandardScaler`, jab LightGBM ko scaling ki zaroorat hi nahi?** `LogisticRegression` ko zaroorat hai. Hum *ek hi* preprocessor teeno models ke liye use karte hain taaki comparison fair rahe aur code simple rahe — trees par scaling ka koi nuksaan nahi.
+> - **Kyun One-Hot, categories ko `0,1,2` number kyun nahi diye?** `Month-to-month=0, One year=1, Two year=2` likhne se model sochega "Two year, One year se double hai" — jo bakwaas hai. One-hot har category ko alag column deta hai, koi nakli order nahi.
+> - **Kyun `sparse_output=False`?** Humare paas sirf ~21 columns hain, toh normal (dense) array chhota hai aur SHAP ke saath seedha kaam karta hai.
+> - **Kyun sab kuch ek `Pipeline` mein?** Do fayde: (1) cross-validation har fold mein preprocessor ko *dobara* fit karta hai — leakage possible hi nahi; (2) model save karte waqt preprocessing bhi saath save hoti hai, toh production mein "scaler kahan gaya?" wali problem kabhi nahi aati.
 
 ---
 
@@ -224,6 +251,10 @@ Dekhiye ye 3 tests kya prove karte hain:
 1. `test_preprocessor_uses_only_canonical_9_features_and_drops_audit_cols` — `SeniorCitizen` drop ho gaya aur sirf 9 canonical features transform hue.
 2. `test_preprocessor_handles_unseen_categories_and_missing_values` — `Contract="Five year"` (unseen!) aur `MonthlyCharges=NaN` bina crash ke finite array return karte hain!
 3. `test_model_pipeline_fits_and_predicts_probabilities` — End-to-end `Pipeline` clean probabilities `[0, 1]` produce karta hai.
+
+> **🤔 Kyun pipeline ke tests?**
+> - Preprocessing bugs sabse khatarnaak hote hain kyunki woh *crash nahi karte* — bas chupchaap galat numbers dete hain. Test unhe pakadta hai jo aankh se nahi dikhte (jaise `SeniorCitizen` galti se model mein ghus jaana).
+> - Kal koi `build_pipeline.py` badlega toh ye tests turant batayenge ki kuch toota ya nahi — bina manually check kiye.
 
 Quality gates verify karte hain:
 

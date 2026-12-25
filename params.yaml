@@ -22,7 +22,7 @@ split:
   seed: 42
 
 tuning:
-  n_trials: 25                     # Fast CPU runtime (~15-30s)
+  n_trials: 25                     # ~45s on a laptop CPU
   timeout_sec: 180
   sampler_seed: 42
   model_family: lightgbm           # dummy | logreg | lightgbm

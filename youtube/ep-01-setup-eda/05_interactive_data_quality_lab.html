@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Episode 1 Data Quality Lab — Blanks, Contract, Split &amp; Accuracy Trap</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --bg-dot: rgba(148, 163, 184, 0.14);
+      --surface: rgba(15, 23, 42, 0.9); --surface-solid: #0f172a; --surface-elev: #1e293b;
+      --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8;
+      --purple: #8b5cf6; --cyan: #38bdf8; --green: #10b981; --amber: #f59e0b; --red: #ef4444;
+      --term-bg: #020617; --term-text: #e2e8f0;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --bg-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.94); --surface-solid: #ffffff; --surface-elev: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.14); --text: #0f172a; --muted: #475569;
+      --purple: #7c3aed; --cyan: #0284c7; --green: #059669; --amber: #d97706; --red: #dc2626;
+      --term-bg: #0f172a; --term-text: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; font-family: var(--font-sans);
+      background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+      background-size: 24px 24px; color: var(--text);
+    }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20;
+      transition: transform 260ms var(--ease), opacity 260ms var(--ease);
+    }
+    body.hud-hidden .topbar { transform: translateY(-110%); opacity: 0; position: fixed; left: 0; right: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .title { font-size: 15px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 160ms var(--ease);
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .btn.active { background: var(--cyan); border-color: var(--cyan); color: #04121f; }
+    .btn kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.8; }
+
+    .main { flex: 1; padding: 14px 20px 20px; }
+    .view { display: none; flex-direction: column; gap: 12px; }
+    .view.active { display: flex; animation: fadeIn 220ms ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .lesson { font-size: 13.5px; color: var(--muted); max-width: 1100px; line-height: 1.5; }
+    .lesson b { color: var(--text); }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+    .card {
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    }
+    .card h3 { font-size: 14px; }
+    .step-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-elev); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+      font-family: inherit;
+    }
+    .chip:hover { border-color: var(--cyan); }
+    .chip.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.16); color: var(--cyan); }
+    .chip.danger.active { border-color: var(--red); background: rgba(239, 68, 68, 0.14); color: var(--red); }
+    .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .toggle input { accent-color: var(--cyan); width: 15px; height: 15px; cursor: pointer; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: var(--font-mono); }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; font-family: var(--font-sans); }
+    tr.bad td { background: rgba(239, 68, 68, 0.12); }
+    tr.fixed td { background: rgba(16, 185, 129, 0.12); }
+    .ws { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 4px; background: var(--red); color: #fff; text-align: center; }
+    .more-row td { color: var(--muted); font-family: var(--font-sans); font-style: italic; }
+
+    .terminal {
+      background: var(--term-bg); color: var(--term-text); border-radius: 12px; padding: 12px 14px;
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; white-space: pre; overflow-x: auto;
+      border: 1px solid var(--border); min-height: 120px;
+    }
+    .terminal .prompt { color: #38bdf8; }
+    .terminal .ok { color: #34d399; }
+    .terminal .err { color: #f87171; }
+    .terminal .dim { color: #64748b; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi { background: var(--surface-elev); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 1.4rem; font-weight: 800; font-family: var(--font-mono); margin-top: 2px; }
+    .kpi-note { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .field input, .field select {
+      padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-elev);
+      color: var(--text); font-family: var(--font-mono); font-size: 12.5px; width: 100%;
+    }
+    .field.bad input, .field.bad select { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+    .verdict { border-radius: 12px; padding: 12px 14px; border: 2px solid var(--border); font-weight: 800; font-family: var(--font-mono); }
+    .verdict.ok { border-color: var(--green); background: rgba(16, 185, 129, 0.12); color: var(--green); }
+    .verdict.fail { border-color: var(--red); background: rgba(239, 68, 68, 0.12); color: var(--red); }
+
+    .slider-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    svg text { font-family: var(--font-sans); }
+
+    .waffle { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; }
+    .cell { aspect-ratio: 1; border-radius: 4px; background: var(--surface-elev); border: 2px solid transparent; transition: all 200ms var(--ease); }
+    .cell.churn { background: var(--red); }
+    .cell.stay { background: #64748b; }
+    .cell.caught { border-color: var(--green); }
+    .cell.flagged { border-color: var(--amber); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">Episode 1 Data Quality Lab</div>
+        <div class="sub">telco-churn-mlops (ep-01-setup-eda) · Santosh Analytics</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn active" data-tab="blank">1. Hidden Blanks <kbd>1</kbd></button>
+      <button class="btn" data-tab="contract">2. 9-Feature Contract <kbd>2</kbd></button>
+      <button class="btn" data-tab="split">3. 80/20 Split <kbd>3</kbd></button>
+      <button class="btn" data-tab="trap">4. Accuracy Trap <kbd>4</kbd></button>
+      <button class="btn" id="btnTheme">☀ Light <kbd>D</kbd></button>
+      <button class="btn" id="btnHud">HUD <kbd>H</kbd></button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ============ VIEW 1: HIDDEN BLANKS ============ -->
+    <section class="view active" id="view-blank">
+      <p class="lesson"><b>Part 9–10:</b> The raw IBM CSV has 11 customers whose <code>TotalCharges</code> is a single space <code>" "</code>.
+        Pandas does not count a space as missing, so <code>.isna()</code> says everything is fine. Step through the buttons to see how validation catches it and cleaning fixes it.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Raw CSV sample (data/raw/telco_churn.csv)</h3>
+          <div class="step-bar">
+            <button class="chip" data-check="isna">Check with .isna()</button>
+            <button class="chip" data-check="strip">Check with .str.strip() == ""</button>
+            <label class="toggle"><input type="checkbox" id="showWs" /> Show invisible spaces</label>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>customerID</th><th>tenure</th><th>MonthlyCharges</th><th>TotalCharges</th><th>Contract</th><th>Churn</th></tr></thead>
+              <tbody id="rawBody"></tbody>
+            </table>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">.isna() count</div><div class="kpi-val" id="kIsna">–</div><div class="kpi-note">Missing values pandas can see</div></div>
+            <div class="kpi"><div class="kpi-label">strip() == "" count</div><div class="kpi-val" id="kStrip">–</div><div class="kpi-note">Blank values hiding as " "</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Run the pipeline step</h3>
+          <div class="step-bar">
+            <button class="chip" data-run="strict">validate --mode strict</button>
+            <button class="chip" data-run="pipeline">validate --mode pipeline</button>
+            <button class="chip" data-run="clean">clean</button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="whatIf" /> What if one blank row had <code>tenure = 5</code>?</label>
+          <div class="terminal" id="term"><span class="dim"># Click a step above to run it</span></div>
+          <p class="lesson" id="termNote">Strict mode fails on purpose (camera demo). Pipeline mode applies the business rule: a blank is only allowed for brand-new customers (<code>tenure == 0</code>), who have not been billed yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW 2: 9-FEATURE CONTRACT ============ -->
+    <section class="view" id="view-contract">
+      <p class="lesson"><b>Part 7:</b> <code>CustomerFeatures</code> in <code>contracts/features.py</code> is the single list of 9 inputs used by training, the API and the UI.
+        Pick a value marked ⚠ or add an extra field to see how Pydantic rejects the payload, exactly as FastAPI does with a <b>422</b> error.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Customer payload (edit any field)</h3>
+          <div class="form-grid" id="formGrid"></div>
+          <div class="step-bar">
+            <label class="toggle"><input type="checkbox" id="estTotal" checked /> Estimate TotalCharges = tenure × MonthlyCharges</label>
+            <label class="toggle"><input type="checkbox" id="addGender" /> Add extra field <code>"gender": "Female"</code></label>
+          </div>
+          <div class="step-bar">
+            <button class="chip" data-preset="good">✓ Valid high-risk customer</button>
+            <button class="chip" data-preset="bitcoin">PaymentMethod = "Bitcoin"</button>
+            <button class="chip" data-preset="negative">tenure = -3</button>
+            <button class="chip" data-preset="gender">Extra "gender" field</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Pydantic verdict</h3>
+          <div class="verdict" id="cVerdict">–</div>
+          <div class="terminal" id="cJson" style="white-space:pre-wrap;"></div>
+          <p class="lesson">Why forbid extra fields? It stops personal data such as <code>gender</code> from sneaking into the model, and it catches typos in field names early.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW 3: 80/20 SPLIT ============ -->
+    <section class="view" id="view-split">
+      <p class="lesson"><b>Part 10:</b> We lock away a test set <b>before</b> any EDA or modelling. With <code>stratify</code> on, train and test keep the same churn rate (26.54%).
+        Turn it off and press <b>Re-shuffle</b> a few times: the test churn rate jumps around, so test scores would depend on luck.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="slider-wrap">
+            <div class="slider-head"><span>test_size (params.yaml → split.test_size)</span><span id="tsVal" style="font-family:var(--font-mono);color:var(--cyan)">0.20</span></div>
+            <input type="range" id="tsSlider" min="0.10" max="0.40" step="0.05" value="0.20" />
+          </div>
+          <div class="step-bar">
+            <label class="toggle"><input type="checkbox" id="stratify" checked /> stratify = Churn</label>
+            <button class="chip" id="reshuffle">↻ Re-shuffle</button>
+            <button class="chip" id="clearHist">Clear history</button>
+          </div>
+          <svg id="splitSvg" viewBox="0 0 640 230" style="width:100%;"></svg>
+          <svg id="histSvg" viewBox="0 0 640 110" style="width:100%;"></svg>
+        </div>
+        <div class="card">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Train rows</div><div class="kpi-val" id="sTrain">–</div><div class="kpi-note" id="sTrainC"></div></div>
+            <div class="kpi"><div class="kpi-label">Test rows (LOCKED)</div><div class="kpi-val" id="sTest">–</div><div class="kpi-note" id="sTestC"></div></div>
+            <div class="kpi"><div class="kpi-label">Train churn rate</div><div class="kpi-val" id="sTrainR" style="color:var(--amber)">–</div></div>
+            <div class="kpi"><div class="kpi-label">Test churn rate</div><div class="kpi-val" id="sTestR" style="color:var(--amber)">–</div></div>
+          </div>
+          <div class="terminal" id="sTerm" style="white-space:pre-wrap;"></div>
+          <p class="lesson">Real output at <code>test_size=0.20</code>: train 5,634 rows, test 1,409 rows, both 26.54% churn. The split also checks that no row lands in both sets.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW 4: ACCURACY TRAP ============ -->
+    <section class="view" id="view-trap">
+      <p class="lesson"><b>Part 11:</b> EDA on the <b>train split only</b> (5,634 rows) shows who churns. It also shows the trap: only 26.54% churn,
+        so a "model" that always says <i>Stay</i> scores 73.46% accuracy while catching <b>zero</b> churners.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Churn rate by category (reports/eda/summary.json)</h3>
+          <div class="step-bar">
+            <button class="chip active" data-cat="Contract">Contract</button>
+            <button class="chip" data-cat="InternetService">InternetService</button>
+            <button class="chip" data-cat="PaymentMethod">PaymentMethod</button>
+          </div>
+          <svg id="barSvg" viewBox="0 0 640 260" style="width:100%;"></svg>
+          <p class="lesson" id="barNote"></p>
+        </div>
+        <div class="card">
+          <h3>Baseline "models" on the 1,409-row test set</h3>
+          <div class="step-bar">
+            <button class="chip active" data-model="none">No model</button>
+            <button class="chip danger" data-model="stay">Always predict "Stay"</button>
+            <button class="chip" data-model="churn">Always predict "Churn"</button>
+          </div>
+          <div class="waffle" id="waffle"></div>
+          <div class="legend">
+            <span style="--c:var(--red)">Churner</span>
+            <span style="--c:#64748b">Stays</span>
+            <span style="--c:var(--green)">Green border = churner caught</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Accuracy</div><div class="kpi-val" id="mAcc">–</div></div>
+            <div class="kpi"><div class="kpi-label">Churn recall</div><div class="kpi-val" id="mRec">–</div></div>
+          </div>
+          <p class="lesson" id="trapNote"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // ---------------------------------------------------------------
+  // Real numbers from this repo's pipeline run (IBM Telco Churn CSV)
+  // ---------------------------------------------------------------
+  const TOTAL_ROWS = 7043, TOTAL_CHURN = 1869;          // telco_clean.parquet
+  const TEST_ROWS = 1409, TEST_CHURN = 374;              // locked 20% holdout
+  const EDA = {                                          // reports/eda/summary.json (train only)
+    Contract: { "Month-to-month": 0.4275, "One year": 0.1108, "Two year": 0.0287 },
+    InternetService: { "DSL": 0.1869, "Fiber optic": 0.4209, "No": 0.0725 },
+    PaymentMethod: { "Bank transfer (automatic)": 0.1616, "Credit card (automatic)": 0.1492, "Electronic check": 0.4574, "Mailed check": 0.1928 },
+  };
+  const CHURN_RATE = 0.2654;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const pct = (v, d = 2) => (v * 100).toFixed(d) + "%";
+
+  // ===================== VIEW 1: HIDDEN BLANKS =====================
+  const RAW_ROWS = [
+    { id: "7590-VHVEG", tenure: 1, mc: 29.85, tc: "29.85", contract: "Month-to-month", churn: "No" },
+    { id: "5575-GNVDE", tenure: 34, mc: 56.95, tc: "1889.5", contract: "One year", churn: "No" },
+    { id: "3668-QPYBK", tenure: 2, mc: 53.85, tc: "108.15", contract: "Month-to-month", churn: "Yes" },
+    { id: "4472-LVYGI", tenure: 0, mc: 52.55, tc: " ", contract: "Two year", churn: "No" },
+    { id: "3115-CZMZD", tenure: 0, mc: 20.25, tc: " ", contract: "Two year", churn: "No" },
+    { id: "5709-LVOEQ", tenure: 0, mc: 80.85, tc: " ", contract: "Two year", churn: "No" },
+  ];
+  const blankState = { check: null, run: null };
+
+  function renderRaw() {
+    const showWs = $("showWs").checked, whatIf = $("whatIf").checked;
+    const cleaned = blankState.run === "clean" && !whatIf;
+    let html = "";
+    RAW_ROWS.forEach((r, i) => {
+      const isBlank = r.tc.trim() === "";
+      const tenure = whatIf && i === 3 ? 5 : r.tenure;
+      let tc = esc(r.tc);
+      if (isBlank && cleaned) tc = "0.0";
+      else if (isBlank && showWs) tc = '<span class="ws" title="a single space">␣</span>';
+      const cls = isBlank && cleaned ? "fixed" : (isBlank && (blankState.check === "strip" || blankState.run) ? "bad" : "");
+      const tenureCell = whatIf && i === 3 ? `<b style="color:var(--red)">${tenure}</b>` : tenure;
+      html += `<tr class="${cls}"><td>${r.id}</td><td>${tenureCell}</td><td>${r.mc.toFixed(2)}</td><td>${tc}</td><td>${r.contract}</td><td>${r.churn}</td></tr>`;
+    });
+    html += `<tr class="more-row"><td colspan="6">… plus 8 more blank rows (11 in total), all with tenure = 0, among 7,043 customers</td></tr>`;
+    $("rawBody").innerHTML = html;
+    $("kIsna").textContent = blankState.check ? "0" : "–";
+    $("kIsna").style.color = blankState.check ? "var(--green)" : "";
+    $("kStrip").textContent = blankState.check === "strip" ? "11" : "–";
+    $("kStrip").style.color = blankState.check === "strip" ? "var(--red)" : "";
+  }
+
+  function renderTerminal() {
+    const whatIf = $("whatIf").checked;
+    const p = '<span class="prompt">PS&gt;</span> uv run python -m telco_churn.data.';
+    let out = '<span class="dim"># Click a step above to run it</span>', note = "";
+    if (blankState.run === "strict") {
+      const rows = whatIf
+        ? ["488   4472-LVYGI       5          ' '", "753   3115-CZMZD       0          ' '", "936   5709-LVOEQ       0          ' '"]
+        : ["488   4472-LVYGI       0          ' '", "753   3115-CZMZD       0          ' '", "936   5709-LVOEQ       0          ' '"];
+      out = `${p}validate --mode strict\n<span class="err">[validate:strict] FAILED on data\\raw\\telco_churn.csv: 11 bad row(s)</span>\n      customerID  tenure TotalCharges\n${rows.join("\n")}\n<span class="dim">... (8 more rows)</span>`;
+      note = "Strict mode demands a number in every TotalCharges cell, so all 11 blanks fail. The quotes around ' ' make the invisible space visible.";
+    } else if (blankState.run === "pipeline") {
+      out = whatIf
+        ? `${p}validate --mode pipeline\n<span class="err">[validate:pipeline] FAILED on data\\raw\\telco_churn.csv: 1 bad row(s)</span>\n  column   check                                                                           failure_case\n0   None   Blank TotalCharges found for tenure &gt; 0, or non-numeric/negative TotalCharges.   False`
+        : `${p}validate --mode pipeline\n<span class="ok">[validate:pipeline] PASSED (7,043 rows validated cleanly).</span>`;
+      note = whatIf
+        ? "A customer with 5 months of tenure must have been billed, so a blank TotalCharges is a real data error. The pipeline stops here."
+        : "All 11 blanks belong to tenure = 0 customers (never billed yet), which the business rule allows.";
+    } else if (blankState.run === "clean") {
+      out = whatIf
+        ? `${p}clean\n<span class="err">ValueError: Refusing to coerce 1 blank TotalCharges rows with tenure &gt; 0.</span>`
+        : `${p}clean\n<span class="ok">[clean] Saved data\\processed\\telco_clean.parquet (7,043 rows x 11 cols, churn_rate=26.54%, nulls=0)</span>`;
+      note = whatIf
+        ? "clean.py refuses to guess a value for a billed customer. Silently filling it in would hide a real problem."
+        : "Blank TotalCharges for tenure = 0 becomes 0.0 (green rows). A strict post-clean check then confirms zero nulls before saving.";
+    }
+    $("term").innerHTML = out;
+    if (note) $("termNote").textContent = note;
+  }
+
+  document.querySelectorAll("[data-check]").forEach((b) => b.addEventListener("click", () => {
+    blankState.check = b.dataset.check;
+    document.querySelectorAll("[data-check]").forEach((x) => x.classList.toggle("active", x === b));
+    renderRaw();
+  }));
+  document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", () => {
+    blankState.run = b.dataset.run;
+    document.querySelectorAll("[data-run]").forEach((x) => x.classList.toggle("active", x === b));
+    renderRaw(); renderTerminal();
+  }));
+  $("showWs").addEventListener("change", renderRaw);
+  $("whatIf").addEventListener("change", () => { renderRaw(); renderTerminal(); });
+
+  // ===================== VIEW 2: 9-FEATURE CONTRACT =====================
+  // Allowed values copied from src/telco_churn/contracts/features.py; the last option is a deliberate mistake
+  const CATS = {
+    Contract: { allowed: ["Month-to-month", "One year", "Two year"], bad: "Weekly" },
+    InternetService: { allowed: ["DSL", "Fiber optic", "No"], bad: "5G" },
+    OnlineSecurity: { allowed: ["Yes", "No", "No internet service"], bad: "Maybe" },
+    TechSupport: { allowed: ["Yes", "No", "No internet service"], bad: "24x7" },
+    PaymentMethod: { allowed: ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"], bad: "Bitcoin" },
+    PaperlessBilling: { allowed: ["Yes", "No"], bad: "Sometimes" },
+  };
+  const NUMS = {
+    tenure: { min: 0, max: 120, step: 1, int: true },
+    MonthlyCharges: { min: 0, max: 500, step: 0.05 },
+    TotalCharges: { min: 0, max: 50000, step: 0.05 },
+  };
+  const FIELD_ORDER = ["tenure", "MonthlyCharges", "TotalCharges", "Contract", "InternetService", "OnlineSecurity", "TechSupport", "PaymentMethod", "PaperlessBilling"];
+
+  function buildForm() {
+    let html = "";
+    FIELD_ORDER.forEach((f) => {
+      if (NUMS[f]) {
+        html += `<div class="field" id="fw-${f}"><label for="f-${f}">${f}</label><input type="number" id="f-${f}" step="${NUMS[f].step}" /></div>`;
+      } else {
+        const opts = CATS[f].allowed.map((v) => `<option value="${v}">${v}</option>`).join("")
+          + `<option value="${CATS[f].bad}">⚠ ${CATS[f].bad}</option>`;
+        html += `<div class="field" id="fw-${f}"><label for="f-${f}">${f}</label><select id="f-${f}">${opts}</select></div>`;
+      }
+    });
+    $("formGrid").innerHTML = html;
+    FIELD_ORDER.forEach((f) => $("f-" + f).addEventListener("input", renderContract));
+  }
+
+  function quoteList(vals) {
+    const q = vals.map((v) => `'${v}'`);
+    return q.slice(0, -1).join(", ") + " or " + q[q.length - 1];
+  }
+
+  function renderContract() {
+    const est = $("estTotal").checked;
+    const tenureRaw = $("f-tenure").value, mcRaw = $("f-MonthlyCharges").value;
+    if (est) {
+      const t = Number(tenureRaw), m = Number(mcRaw);
+      $("f-TotalCharges").value = t === 0 ? "0" : (Number.isFinite(t * m) ? (Math.round(t * m * 100) / 100).toString() : "");
+    }
+    $("f-TotalCharges").disabled = est;
+
+    const payload = {}, errors = [];
+    FIELD_ORDER.forEach((f) => {
+      const el = $("f-" + f);
+      $("fw-" + f).classList.remove("bad");
+      if (NUMS[f]) {
+        const n = el.value === "" ? null : Number(el.value);
+        payload[f] = n;
+        const spec = NUMS[f];
+        if (n === null) errors.push({ type: "missing", loc: ["body", f], msg: "Field required", input: null });
+        else if (spec.int && !Number.isInteger(n)) errors.push({ type: "int_from_float", loc: ["body", f], msg: "Input should be a valid integer, got a number with a fractional part", input: n });
+        else if (n < spec.min) errors.push({ type: "greater_than_equal", loc: ["body", f], msg: `Input should be greater than or equal to ${spec.min}`, input: n });
+        else if (n > spec.max) errors.push({ type: "less_than_equal", loc: ["body", f], msg: `Input should be less than or equal to ${spec.max}`, input: n });
+      } else {
+        payload[f] = el.value;
+        if (!CATS[f].allowed.includes(el.value)) {
+          errors.push({ type: "literal_error", loc: ["body", f], msg: `Input should be ${quoteList(CATS[f].allowed)}`, input: el.value });
+        }
+      }
+    });
+    if ($("addGender").checked) {
+      payload.gender = "Female";
+      errors.push({ type: "extra_forbidden", loc: ["body", "gender"], msg: "Extra inputs are not permitted", input: "Female" });
+    }
+    errors.forEach((e) => { const w = $("fw-" + e.loc[1]); if (w) w.classList.add("bad"); });
+
+    const v = $("cVerdict");
+    if (errors.length === 0) {
+      v.className = "verdict ok";
+      v.textContent = "✓ VALID — FastAPI would score this customer (HTTP 200)";
+      $("cJson").innerHTML = '<span class="dim">// POST /predict body</span>\n' + esc(JSON.stringify(payload, null, 2));
+    } else {
+      v.className = "verdict fail";
+      v.textContent = `✗ REJECTED — HTTP 422 (${errors.length} error${errors.length > 1 ? "s" : ""})`;
+      $("cJson").innerHTML = '<span class="dim">// FastAPI response</span>\n<span class="err">' + esc(JSON.stringify({ detail: errors }, null, 2)) + "</span>";
+    }
+  }
+
+  const PRESETS = {
+    good: { tenure: 2, MonthlyCharges: 95, Contract: "Month-to-month", InternetService: "Fiber optic", OnlineSecurity: "No", TechSupport: "No", PaymentMethod: "Electronic check", PaperlessBilling: "Yes", gender: false },
+    bitcoin: { PaymentMethod: "Bitcoin" },
+    negative: { tenure: -3 },
+    gender: { gender: true },
+  };
+  function applyPreset(name) {
+    if (name !== "good") applyPreset("good");
+    const p = PRESETS[name];
+    Object.entries(p).forEach(([k, val]) => {
+      if (k === "gender") $("addGender").checked = val;
+      else $("f-" + k).value = val;
+    });
+    $("estTotal").checked = true;
+    document.querySelectorAll("[data-preset]").forEach((x) => x.classList.toggle("active", x.dataset.preset === name));
+    renderContract();
+  }
+  document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+  $("estTotal").addEventListener("change", renderContract);
+  $("addGender").addEventListener("change", renderContract);
+
+  // ===================== VIEW 3: 80/20 SPLIT =====================
+  // Labels for all 7,043 customers: 1 = churn, 0 = stay
+  const LABELS = new Uint8Array(TOTAL_ROWS);
+  for (let i = 0; i < TOTAL_CHURN; i++) LABELS[i] = 1;
+  let shuffleCount = 0;
+  let history = [];
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function splitCounts(testSize, stratify, seed) {
+    const nTest = Math.ceil(testSize * TOTAL_ROWS);          // same rule as sklearn's train_test_split
+    if (stratify) {
+      const testChurn = Math.round((TOTAL_CHURN * nTest) / TOTAL_ROWS);
+      return { nTest, testChurn };
+    }
+    // Plain random split: shuffle everyone, take the first nTest as the test set
+    const rnd = mulberry32(seed), arr = LABELS.slice();
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    let testChurn = 0;
+    for (let i = 0; i < nTest; i++) testChurn += arr[i];
+    return { nTest, testChurn };
+  }
+
+  function renderSplit(record) {
+    const ts = Number($("tsSlider").value), strat = $("stratify").checked;
+    $("tsVal").textContent = ts.toFixed(2);
+    const { nTest, testChurn } = splitCounts(ts, strat, 1000 + shuffleCount);
+    const nTrain = TOTAL_ROWS - nTest, trainChurn = TOTAL_CHURN - testChurn;
+    const rTrain = trainChurn / nTrain, rTest = testChurn / nTest;
+    if (record) history.push({ r: rTest, strat });
+    if (history.length > 40) history.shift();
+
+    $("sTrain").textContent = nTrain.toLocaleString("en-IN");
+    $("sTest").textContent = nTest.toLocaleString("en-IN");
+    $("sTrainC").textContent = `${trainChurn.toLocaleString("en-IN")} churners`;
+    $("sTestC").textContent = `${testChurn.toLocaleString("en-IN")} churners`;
+    $("sTrainR").textContent = pct(rTrain);
+    $("sTestR").textContent = pct(rTest);
+    const gap = Math.abs(rTrain - rTest) * 100;
+    $("sTestR").style.color = gap > 0.5 ? "var(--red)" : "var(--amber)";
+    $("sTerm").innerHTML = `<span class="prompt">PS&gt;</span> uv run python -m telco_churn.data.split\n[split] Train: ${nTrain.toLocaleString("en-US")} rows (churn=${pct(rTrain)}) | Test (LOCKED holdout): ${nTest.toLocaleString("en-US")} rows (churn=${pct(rTest)})\n<span class="${gap > 0.5 ? "err" : "ok"}">Churn-rate gap: ${gap.toFixed(2)} percentage points</span>`;
+
+    // Two stacked bars: width = number of rows, red part = churners
+    const W = 560, x0 = 60;
+    const bar = (y, label, n, c) => {
+      const w = (n / TOTAL_ROWS) * W, cw = (c / n) * w;
+      return `<text x="${x0 - 8}" y="${y + 24}" text-anchor="end" fill="var(--muted)" font-size="12" font-weight="700">${label}</text>
+        <rect x="${x0}" y="${y}" width="${w}" height="38" rx="6" fill="#64748b"/>
+        <rect x="${x0}" y="${y}" width="${cw}" height="38" rx="6" fill="var(--red)"/>
+        <text x="${x0 + w + 8}" y="${y + 24}" fill="var(--text)" font-size="12" font-family="var(--font-mono)">${n.toLocaleString("en-US")}</text>`;
+    };
+    $("splitSvg").innerHTML = `
+      <text x="${x0}" y="18" fill="var(--muted)" font-size="12">Bar length = rows · red part = churners</text>
+      ${bar(34, "Train", nTrain, trainChurn)}
+      ${bar(96, "Test", nTest, testChurn)}
+      <text x="${x0}" y="168" fill="var(--muted)" font-size="12">Churn rate inside each set (dashed line = overall 26.54%)</text>
+      ${rateBar(180, "Train", rTrain)}${rateBar(204, "Test", rTest)}`;
+    renderHistory();
+  }
+  function rateBar(y, label, r) {
+    const x0 = 60, W = 560, scale = W / 0.40;        // 0%..40% axis
+    const line = x0 + CHURN_RATE * scale;
+    return `<text x="${x0 - 8}" y="${y + 13}" text-anchor="end" fill="var(--muted)" font-size="11">${label}</text>
+      <rect x="${x0}" y="${y}" width="${r * scale}" height="16" rx="4" fill="var(--amber)"/>
+      <line x1="${line}" y1="${y - 4}" x2="${line}" y2="${y + 20}" stroke="var(--text)" stroke-dasharray="4 3"/>
+      <text x="${x0 + r * scale + 6}" y="${y + 13}" fill="var(--text)" font-size="11" font-family="var(--font-mono)">${pct(r)}</text>`;
+  }
+  function renderHistory() {
+    const x0 = 60, W = 560, lo = 0.22, hi = 0.31;
+    const xp = (r) => x0 + ((Math.min(hi, Math.max(lo, r)) - lo) / (hi - lo)) * W;
+    let dots = history.map((h, i) => `<circle cx="${xp(h.r)}" cy="${62 - (i % 4) * 9}" r="5" fill="${h.strat ? "var(--green)" : "var(--red)"}" opacity="0.85"/>`).join("");
+    $("histSvg").innerHTML = `
+      <text x="${x0}" y="14" fill="var(--muted)" font-size="12">Test churn rate after each split (green = stratified, red = plain random)</text>
+      <line x1="${x0}" y1="78" x2="${x0 + W}" y2="78" stroke="var(--border)" stroke-width="1.5"/>
+      <line x1="${xp(CHURN_RATE)}" y1="24" x2="${xp(CHURN_RATE)}" y2="84" stroke="var(--text)" stroke-dasharray="4 3"/>
+      <text x="${xp(CHURN_RATE)}" y="100" text-anchor="middle" fill="var(--text)" font-size="11" font-family="var(--font-mono)">26.54%</text>
+      <text x="${x0}" y="100" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">22%</text>
+      <text x="${x0 + W}" y="100" text-anchor="end" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">31%</text>
+      ${dots}`;
+  }
+  $("tsSlider").addEventListener("input", () => renderSplit(false));
+  $("stratify").addEventListener("change", () => renderSplit(true));
+  $("reshuffle").addEventListener("click", () => { shuffleCount++; renderSplit(true); });
+  $("clearHist").addEventListener("click", () => { history = []; renderHistory(); });
+
+  // ===================== VIEW 4: ACCURACY TRAP =====================
+  let currentCat = "Contract", currentModel = "none";
+  const NOTES = {
+    Contract: "Month-to-month customers churn at 42.75%, about 15× more than two-year contracts (2.87%).",
+    InternetService: "Fiber optic customers churn at 42.09%, more than double DSL (18.69%).",
+    PaymentMethod: "Electronic check payers churn at 45.74%, roughly 3× the automatic payment methods.",
+  };
+  function renderBars() {
+    const data = Object.entries(EDA[currentCat]);
+    const x0 = 190, W = 400, scale = W / 0.5, rowH = 200 / data.length;
+    const line = x0 + CHURN_RATE * scale;
+    let svg = "";
+    data.forEach(([k, v], i) => {
+      const y = 20 + i * rowH + rowH * 0.2, h = rowH * 0.6;
+      const col = v > CHURN_RATE ? "var(--red)" : "var(--green)";
+      svg += `<text x="${x0 - 10}" y="${y + h / 2 + 4}" text-anchor="end" fill="var(--text)" font-size="12">${esc(k)}</text>
+        <rect x="${x0}" y="${y}" width="${v * scale}" height="${h}" rx="5" fill="${col}"/>
+        <text x="${x0 + v * scale + 6}" y="${y + h / 2 + 4}" fill="var(--text)" font-size="12" font-weight="700" font-family="var(--font-mono)">${pct(v)}</text>`;
+    });
+    svg += `<line x1="${line}" y1="12" x2="${line}" y2="226" stroke="var(--text)" stroke-dasharray="4 3"/>
+      <text x="${line}" y="244" text-anchor="middle" fill="var(--muted)" font-size="11">overall churn 26.54%</text>`;
+    $("barSvg").innerHTML = svg;
+    $("barNote").textContent = NOTES[currentCat];
+  }
+  document.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => {
+    currentCat = b.dataset.cat;
+    document.querySelectorAll("[data-cat]").forEach((x) => x.classList.toggle("active", x === b));
+    renderBars();
+  }));
+
+  // 100 squares: 27 churners (26.54% rounded), each square ≈ 14 test customers
+  function renderTrap() {
+    const churnCells = Math.round(CHURN_RATE * 100);
+    let html = "";
+    for (let i = 0; i < 100; i++) {
+      const isChurn = i < churnCells;
+      let cls = "cell " + (isChurn ? "churn" : "stay");
+      if (currentModel === "churn") cls += isChurn ? " caught" : " flagged";
+      html += `<div class="${cls}"></div>`;
+    }
+    $("waffle").innerHTML = html;
+    const acc = $("mAcc"), rec = $("mRec"), note = $("trapNote");
+    const stay = TEST_ROWS - TEST_CHURN;
+    if (currentModel === "stay") {
+      acc.textContent = pct(stay / TEST_ROWS); acc.style.color = "var(--green)";
+      rec.textContent = "0.00%"; rec.style.color = "var(--red)";
+      note.innerHTML = `Right on all ${stay.toLocaleString("en-US")} stayers, wrong on all ${TEST_CHURN} churners. <b>73.46% accuracy, but the business gets nothing:</b> not a single churner is flagged for a retention offer.`;
+    } else if (currentModel === "churn") {
+      acc.textContent = pct(TEST_CHURN / TEST_ROWS); acc.style.color = "var(--red)";
+      rec.textContent = "100.00%"; rec.style.color = "var(--green)";
+      note.innerHTML = `Every churner is caught, but so is every stayer (amber borders), so the retention budget is wasted on ${stay.toLocaleString("en-US")} people. <b>That is why Ep 3 uses PR-AUC with recall and precision floors.</b>`;
+    } else {
+      acc.textContent = "–"; acc.style.color = ""; rec.textContent = "–"; rec.style.color = "";
+      note.innerHTML = `Test set: ${TEST_ROWS.toLocaleString("en-US")} customers, ${TEST_CHURN} of them churn. Each square ≈ 14 customers. Pick a baseline above.`;
+    }
+  }
+  document.querySelectorAll("[data-model]").forEach((b) => b.addEventListener("click", () => {
+    currentModel = b.dataset.model;
+    document.querySelectorAll("[data-model]").forEach((x) => x.classList.toggle("active", x === b));
+    renderTrap();
+  }));
+
+  // ===================== SHELL: tabs, theme, HUD =====================
+  const TABS = ["blank", "contract", "split", "trap"];
+  function switchView(v) {
+    TABS.forEach((t) => $("view-" + t).classList.toggle("active", t === v));
+    document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === v));
+  }
+  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.tab)));
+  function toggleTheme() {
+    const r = document.documentElement;
+    const next = r.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    r.setAttribute("data-theme", next);
+    $("btnTheme").innerHTML = next === "dark" ? "☀ Light <kbd>D</kbd>" : "🌙 Dark <kbd>D</kbd>";
+  }
+  function toggleHud() {
+    document.body.classList.toggle("hud-hidden");
+    $("btnHud").classList.toggle("active", document.body.classList.contains("hud-hidden"));
+  }
+  $("btnTheme").addEventListener("click", toggleTheme);
+  $("btnHud").addEventListener("click", toggleHud);
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.key >= "1" && e.key <= "4") switchView(TABS[Number(e.key) - 1]);
+    else if (e.key === "d" || e.key === "D") toggleTheme();
+    else if (e.key === "h" || e.key === "H") toggleHud();
+  });
+
+  buildForm();
+  applyPreset("good");
+  renderRaw();
+  renderSplit(true);
+  renderBars();
+  renderTrap();
+</script>
+</body>
+</html>

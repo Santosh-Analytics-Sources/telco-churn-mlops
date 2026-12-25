@@ -33,6 +33,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "ipykernel>=6.29",
     "mypy>=1.11,<2",
     "nbstripout>=0.7,<1",
     "pre-commit>=3.8,<5",

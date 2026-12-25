@@ -14,7 +14,7 @@
 Welcome to Episode 5 of the End-to-End Telco Churn MLOps Crash Course (6-part series) on Windows 11!
 
 In this episode, we automate quality, security, continuous training, and immutable cloud deployments using 3 least-privilege GitHub Actions workflows:
-- ci.yml (CI): ruff, mypy, uv audit (OSV vulnerability scan), pytest (37 tests), Docker container smoke test (/health 200 & fail-closed /ready 503), and Trivy container CVE scan
+- ci.yml (CI): ruff, mypy, uv audit (OSV vulnerability scan), pytest (38 tests), Docker container smoke test (/health 200 & fail-closed /ready 503), and Trivy container CVE scan
 - train.yml (CT + CML): Runs `dvc repro train_eval` on PRs (protecting @champion!) and posts automated metric tables, confusion matrix & SHAP plots directly in PR comments
 - release.yml (CD + Render): Resolves @champion -> immutable integer MODEL_VERSION, pushes GHCR SHA images, propagates MODEL_VERSION + exact imageUrl via Render API, verifies live /ready, and enables one-click rollback via workflow_dispatch
 - render.yaml Blueprint (`runtime: image`, `healthCheckPath: /ready`) + docs/RUNBOOK.md free-tier notes
