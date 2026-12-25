@@ -9,7 +9,7 @@ from typing import Literal
 
 import pandas as pd
 import pandera.pandas as pa
-from pandera.errors import SchemaError, SchemaErrors
+from pandera.errors import SchemaErrors
 
 from configs.settings import load_params
 from telco_churn.contracts.features import ALLOWED_CATEGORIES
@@ -93,19 +93,35 @@ def validate_clean_df(df: pd.DataFrame) -> pd.DataFrame:
     return build_clean_schema().validate(df, lazy=True)
 
 
+def summarize_failures(df: pd.DataFrame, exc: SchemaErrors) -> pd.DataFrame:
+    """Turn Pandera's raw failure list into a short table: one line per bad row.
+
+    Pandera can report the same bad row several times (once per failed check), so we
+    collapse it to unique rows and show customerID plus the failing column(s).
+    """
+    failures = exc.failure_cases
+    bad_cols = sorted(c for c in failures["column"].dropna().unique() if c in df.columns)
+    bad_rows = sorted(failures["index"].dropna().unique())
+    if len(bad_rows) == 0:
+        # Whole-table checks (no single row to blame): just show Pandera's own summary
+        return failures[["column", "check", "failure_case"]]
+
+    preview = df.loc[bad_rows, ["customerID", "tenure", *bad_cols]].copy()
+    # repr() makes invisible values visible, e.g. a blank " " prints as ' '
+    for col in bad_cols:
+        preview[col] = preview[col].map(repr)
+    return preview
+
+
 def run_validation(raw_path: Path, mode: Literal["strict", "pipeline"]) -> bool:
     """Load raw CSV and run requested validation mode, printing a camera-readable summary."""
     df = pd.read_csv(raw_path, keep_default_na=True)
     try:
         validate_raw_df(df, mode=mode)
-    except (SchemaError, SchemaErrors) as exc:
-        print(f"[validate:{mode}] FAILED on {raw_path}!")
-        if isinstance(exc, SchemaErrors):
-            preview = exc.failure_cases[["column", "check", "failure_case"]].head(15)
-            print(preview.to_string(index=False))
-            print(f"[validate:{mode}] Total failure cases: {len(exc.failure_cases)}")
-        else:
-            print(exc)
+    except SchemaErrors as exc:
+        summary = summarize_failures(df, exc)
+        print(f"[validate:{mode}] FAILED on {raw_path}: {len(summary)} bad row(s)")
+        print(summary.head(15).to_string())
         return False
 
     print(f"[validate:{mode}] PASSED ({len(df):,} rows validated cleanly).")

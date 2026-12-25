@@ -30,4 +30,4 @@ flowchart LR
 | **Deployment Pinning** | Resolve `@champion` → integer `MODEL_VERSION`; fail-closed `/ready` (`503`) | Ensures reproducible deployments, zero silent stub predictions, and one-click rollback via `workflow_dispatch`. |
 | **Production Logging** | Structured JSON metadata to stdout (`structlog`, `log_raw_features: false`) | Safe on ephemeral Render free-tier disks and avoids writing raw customer PII to local files. |
 | **Monitoring** | 3-tier Evidently (`drift_share=0.30` on 9 inputs + separate prediction drift + delayed-label Recall drop) | Avoids diluting input drift with prediction columns and catches concept drift when actual labels arrive. |
-| **Explicit Non-Goals** | No Kubernetes, no Prometheus/Grafana, no MongoDB Atlas, no `GET /train` | Keeps the entire stack laptop-friendly (CPU ~15–30s) and beginner-readable for a first end-to-end MLOps build. |
+| **Explicit Non-Goals** | No Kubernetes, no Prometheus/Grafana, no MongoDB Atlas, no `GET /train` | Keeps the entire stack laptop-friendly (full pipeline ~1 min on CPU) and beginner-readable for a first end-to-end MLOps build. |

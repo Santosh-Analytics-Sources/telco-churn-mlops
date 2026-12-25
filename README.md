@@ -1,6 +1,6 @@
 # `telco-churn-mlops` (v1.1)
 
-End-to-end, production-grade MLOps pipeline for **IBM Telco Customer Churn** prediction — built for clarity, reproducibility, and laptop CPU speed (~15–30s full tuning & training, no GPU required).
+End-to-end, production-grade MLOps pipeline for **IBM Telco Customer Churn** prediction — built for clarity, reproducibility, and laptop CPU speed (full pipeline in about 1 minute, no GPU required).
 
 > **Frozen Specification:** [telco-churn-mlops-unified-master-spec-v1-1.md](telco-churn-mlops-unified-master-spec-v1-1.md)
 
@@ -79,7 +79,7 @@ uv run python -m telco_churn.monitoring.trigger_retrain
 ### Windows Prerequisites & Notes
 - Install [`uv`](https://docs.astral.sh/uv/) (`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`), Git, and optionally [`just`](https://github.com/casey/just) + Docker Desktop.
 - On Windows PowerShell, set env vars via `$env:MODEL_VERSION="1"` before running `uvicorn`.
-- Runtime benchmark: 25 Optuna trials + 5-fold CV + holdout evaluation runs in ~20–45s on a modern multi-core laptop CPU (no GPU required).
+- Runtime benchmark: 25 Optuna trials + 5-fold CV take ~45s, and the full `dvc repro` about 1–1.5 minutes on a laptop CPU (no GPU required).
 
 ---
 

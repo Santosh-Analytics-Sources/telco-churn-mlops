@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import mlflow
@@ -18,6 +19,20 @@ from telco_churn.contracts.features import ALL_FEATURES, CustomerFeatures
 from telco_churn.contracts.prediction import TopDriver, assign_risk_band
 from telco_churn.features.build_pipeline import get_feature_names
 from telco_churn.models.tune import DEFAULT_LOCAL_TRACKING_URI
+
+
+def _model_uri(model_name: str, version: str, source: str) -> str:
+    """Pick where to load the model files from.
+
+    A local SQLite MLflow store records ABSOLUTE paths (e.g. D:/.../mlruns/...), which do
+    not exist inside Docker. So if the model's files are in ./mlruns (true locally and in
+    the container, where mlruns/ is mounted), load them from there directly. Otherwise
+    (e.g. a remote DagsHub MLflow server) use the normal registry URI.
+    """
+    local_dir = Path("mlruns") / "models" / source.removeprefix("models:/") / "artifacts"
+    if source.startswith("models:/") and local_dir.exists():
+        return str(local_dir)
+    return f"models:/{model_name}/{version}"
 
 
 @dataclass
@@ -63,7 +78,7 @@ class ModelPredictor:
                 raise ValueError(
                     f"Model {model_name} v{version_str} is missing required 'threshold' tag."
                 )
-            loaded = mlflow.sklearn.load_model(f"models:/{model_name}/{version_str}")
+            loaded = mlflow.sklearn.load_model(_model_uri(model_name, version_str, mv.source or ""))
             self.pipeline = loaded
             self.model_version = version_str
             self.threshold = float(raw_thr)
