@@ -63,7 +63,7 @@ Comment your Quiz score (out of 5) below and subscribe to Santosh Analytics for 
 ## 3. Thumbnail Concepts (For Kreo Owl 4K Pro + High-CTR Layout)
 
 ### Concept A (Recommended — "Live Failure Hook")
-- **Left Half:** Dark terminal snippet showing red `[validate:strict] FAILED` box highlighting `TotalCharges == " "` (23 failure cases) with a bright green arrow pointing to `PASSED (0 nulls)`.
+- **Left Half:** Dark terminal snippet showing red `[validate:strict] FAILED` box highlighting `TotalCharges == " "` (11 bad rows) with a bright green arrow pointing to `PASSED (0 nulls)`.
 - **Right Half:** Santosh pointing toward the red error with a surprised/focused expression (Kreo Owl 4K Pro cutout, subtle rim glow).
 - **Big Bold Text (3 words max):** `MLOps EP 1` (yellow badge) + `STOP NOTEBOOK ML` (crisp white bold sans-serif).
 - **Small Logos (bottom strip):** `uv` + `Pandera` + `Pydantic`.

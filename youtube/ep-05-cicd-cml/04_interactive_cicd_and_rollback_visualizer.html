@@ -183,7 +183,7 @@
           { n: "STEP 1", t: "uv sync --frozen", d: "Installs exact locked dependencies from uv.lock on Ubuntu + Python 3.12." },
           { n: "STEP 2", t: "ruff + mypy", d: "Enforces lint, formatting, and static typing across src/ and configs/ (0 errors)." },
           { n: "STEP 3", t: "uv audit (OSV)", d: "Scans 233 packages against OSV; uses --ignore-until-fixed for unfixed upstream advisories.", g: true },
-          { n: "STEP 4", t: "pytest (37 tests)", d: "Unit, 9-feature contract, Pandera trap, FastAPI httpx & SQLite MLflow registry tests." },
+          { n: "STEP 4", t: "pytest (38 tests)", d: "Unit, 9-feature contract, Pandera trap, FastAPI httpx & SQLite MLflow registry tests." },
           { n: "STEP 5", t: "Container Smoke", d: "Builds Dockerfile.api, verifies /health=200 & fail-closed /ready=503 without MODEL_VERSION.", g: true },
           { n: "STEP 6", t: "Trivy CVE Scan", d: "aquasecurity/trivy-action@v0.36.0 scans OS + library CRITICAL/HIGH CVEs (exit-code 1).", g: true }
         ]

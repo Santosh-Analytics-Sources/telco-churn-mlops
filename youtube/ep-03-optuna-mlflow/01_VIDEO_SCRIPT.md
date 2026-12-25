@@ -3,7 +3,8 @@
 **Series:** End-to-End Telco Churn MLOps  
 **Channel:** Santosh Analytics  
 **Episode:** 03 – Optuna, LightGBM, OOF Threshold, SHAP & MLflow Registry (`ep-03-optuna-mlflow`)  
-**Target duration:** 30–35 minutes  
+**Target duration:** 37–42 minutes  
+**🤔 Kyun? boxes:** Har major step ke baad ek short "why" explanation (blockquote). Video lamba lage toh har box self-contained hai — shorten ya skip kar sakte hain. *(Part timestamps neeche purane hain; recording ke baad update kijiye.)*  
 **Language:** Hinglish (English technical terminology)  
 **Audience:** Data Analysts, Data Scientists, ML Engineers and aspiring MLOps Engineers  
 **Production Setup:** Windows 11 · OBS Studio · DaVinci Resolve Free · Kreo Owl 4K Pro · Hollyland Lark A1
@@ -60,6 +61,17 @@ Isliye humne `params.yaml` mein **koi static `0.50` threshold nahi rakha** — b
 
 Aur sabse important rule: **Yeh threshold kabhi holdout `test.parquet` par select nahi hota!** Ye strictly training split ke **5-fold Out-Of-Fold (OOF)** predictions par fit hota hai, aur winning cutoff (`0.5124`) MLflow model metadata ke saath save ho jaata hai!
 
+> **🤔 Kyun PR-AUC, accuracy kyun nahi?**
+> - Accuracy majority class (Stay) se dominate hoti hai — Dummy ne bina kuch seekhe 73% le liya. PR-AUC sirf yeh dekhta hai ki model **churners ko kitna achha pakadta hai**, jo business ka asli sawaal hai.
+> - PR-AUC threshold-independent hai — yeh model ki *ranking* quality naapta hai. Threshold hum baad mein alag se, business rule ke hisaab se choose karte hain.
+>
+> **🤔 Kyun `0.65` recall aur `0.45` precision?**
+> - Ye **business decisions** hain, maths nahi: "Kam se kam ~2/3 churners pakdo" aur "Har 100 offers mein se kam se kam 45 asli churners ko jaayein, taaki budget waste na ho." Company badlegi toh ye numbers `params.yaml` mein badal do — code nahi.
+>
+> **🤔 Kyun OOF predictions?**
+> - Threshold choose karne ke liye humein aise probabilities chahiye jo model ne *bina dekhe* rows par di hon. Training rows par model overconfident hota hai; test set ko hum chhoo nahi sakte. OOF mein har row ka prediction us model se aata hai jisne woh row training mein nahi dekhi — honest probabilities, aur test set seal rehta hai.
+> - **Kyun valid options mein se highest F1?** Dono floors pass karne wale kai thresholds ho sakte hain; F1 unmein se recall aur precision ka sabse balanced point chunta hai.
+
 ---
 
 # PART 3 – OPTUNA TPE TUNING WITH ZERO LEAKAGE (6:30–11:00)
@@ -69,7 +81,7 @@ Aur sabse important rule: **Yeh threshold kabhi holdout `test.parquet` par selec
 Chaliye `tune.py` ko dekhte hain — sirf ~150 lines, crystal clear:
 
 1. **Strictly `train.parquet` only:** Notice kijiye `tune.py` kabhi `test.parquet` read hi nahi karta!
-2. **Optuna TPE Sampler + MedianPruner:** 25 trials (`timeout_sec: 180`), jo aapke laptop CPU par ~20–30 seconds mein complete ho jaate hain.
+2. **Optuna TPE Sampler (seed=42):** 25 trials (`timeout_sec: 180`), jo aapke laptop CPU par lagbhag ~45 seconds mein complete ho jaate hain. Same seed = same result, har baar!
 3. **Class Weighting:** Hum `scale_pos_weight` tune karte hain taaki imbalanced churn class ko proper weight mile aur `target_recall: 0.65` genuinely reachable ho.
 4. **Leak-Free 5-Fold CV:** Har trial mein `_compute_oof_probs()` har fold ke andar ek fresh `build_model_pipeline(LGBMClassifier(...))` fit karta hai.
 5. **Nested MLflow Runs:** Har Optuna trial ek nested MLflow child run mein log hota hai (`trial-00` .. `trial-24`), aur winning hyperparameters + OOF threshold `reports/best_params.json` mein save hote hain!
@@ -87,6 +99,14 @@ Verified output:
 ```
 
 Dekhiye — OOF par **PR-AUC 0.6600**, **Recall 75.12%**, **Precision 55.43%** at **`threshold = 0.5124`**!
+
+> **🤔 Kyun ye choices?**
+> - **Kyun LightGBM?** Tabular data (rows + columns) par gradient-boosted trees aksar best performers hote hain, non-linear patterns (jaise "low tenure *aur* fiber optic") khud seekh lete hain, aur CPU par fast chalte hain.
+> - **Kyun Optuna, GridSearch kyun nahi?** GridSearch har combination blindly try karta hai — 8 hyperparameters ke saath lakhon combinations! Optuna ka TPE pichhle trials se seekhta hai aur promising area mein search karta hai. 25 smart trials, hazaaron blind trials se behtar.
+> - **Kyun sirf 25 trials?** Laptop par ~45 seconds. Zyada trials se thoda gain milta, lekin seekhne wale ke liye fast feedback zyada keemti hai. `params.yaml` mein badal sakte ho.
+> - **Kyun `scale_pos_weight` tune kiya?** Churners kam hain (~1 churner har 3 stayers par). Ye weight model ko bolta hai "churner ko miss karna zyada mehenga hai" — bina iske model "sab Stay" ki taraf jhuk jaata.
+> - **Kyun har trial MLflow mein log?** Kal koi poochhe "kaunse settings try kiye the?" — answer UI mein hai, kisi ki memory mein nahi.
+> - **Kyun result `best_params.json` mein?** `train.py` alag stage hai — woh tuning dobara chalaye bina winning settings padh leta hai. DVC is file ko track karta hai, toh tuning badli toh hi training dobara chalegi.
 
 ---
 
@@ -125,6 +145,16 @@ Aur saath hi `train.py` ne 5 production artifacts generate kiye:
 - `reports/evaluation/slice_audit.json` (`Contract` & `SeniorCitizen` fairness audit)
 - `reports/monitoring/reference.parquet` (Episode 6 drift baseline!)
 
+> **🤔 Kyun teen models, seedha LightGBM kyun nahi?**
+> - **Dummy** batata hai "zero effort" ka score kya hai — isse neeche aaye toh model bekaar hai.
+> - **LogisticRegression** ek simple, samajhne mein aasaan baseline hai. Agar fancy LightGBM isse sirf thoda hi behtar ho (yahan `0.6596` vs `0.6406`), toh aapko soachna chahiye ki extra complexity worth hai ya nahi. Bina baseline ke aap ye sawaal pooch hi nahi sakte!
+>
+> **🤔 Kyun test set sirf *ek baar*?**
+> - Agar aap baar-baar test par check karke model badalte raho, toh dheere-dheere aap test set ke liye hi model tune kar dete ho — aur production mein score gir jaata hai. Ek baar = honest final score.
+>
+> **🤔 Kyun itne saare artifacts?**
+> - Har file ek alag sawaal ka jawab hai: `metrics.json` (kitna achha?), confusion matrix (kahan galat?), SHAP (kyun?), slice audit (sabke liye fair?), `reference.parquet` (Episode 6 mein "normal" kaisa dikhta tha?). Files mein hone se DVC aur CML (Episode 5) unhe automatically compare aur PR par dikha sakte hain.
+
 ---
 
 # PART 5 – SHAP, CALIBRATION & SLICE FAIRNESS AUDIT (16:00–20:30)
@@ -143,6 +173,11 @@ Chaliye har diagnostic plot ko stakeholder ki nazar se dekhte hain:
 4. **Slice Fairness Audit (`slice_audit.json`):**
    - Humne `gender` aur `SeniorCitizen` ko training features se bahar rakha, **lekin** sirf column drop karna fairness ki guarantee nahi hoti (proxy variables exist karte hain!).
    - Isliye hum `Contract` aur `SeniorCitizen` par **count, positives, recall, precision, aur FPR** audit karte hain! Dekhiye `Two year` contracts mein positive churners bohot kam hote hain — isliye positive counts dikhana bohot zaroori hai.
+
+> **🤔 Kyun ye teeno checks?**
+> - **SHAP kyun?** Business team "model ne ye customer HIGH kyun bola?" poochhegi. Bina explanation ke koi model par bharosa nahi karega. Aur SHAP debugging mein bhi help karta hai — agar `customerID` jaisa bekaar feature top par aaye, toh kuch gadbad hai.
+> - **Calibration kyun?** Hum probability se risk bands (LOW/MEDIUM/HIGH) banate hain. Agar model "0.8" bolta hai lekin asal mein sirf 50% aise customers churn karte hain, toh bands gumraah karenge. Brier score aur curve yeh honestly dikhate hain.
+> - **Slice audit kyun?** Overall 75% recall achha lagta hai, lekin ho sakta hai ek group (jaise senior citizens) ke liye recall bohot kam ho. Average sab kuch chhupa deta hai — slices sach dikhate hain.
 
 ---
 
@@ -169,8 +204,21 @@ uv run python -m telco_churn.models.register
 
 Verified output:
 ```text
-Registered telco-churn-classifier v1 -> @champion (prev champion=None, gate_passed=True, reasons=[])
+[register] Registered telco-churn-classifier v1 -> @champion (prev champion=None, gate_passed=True, reasons=[])
 ```
+
+Ab ek mazedaar experiment: bina kuch badle `train` aur `register` **dobara** chalaiye. Naya version `v2` banega — lekin same data, same seed = same score (`0.6596`), jo `0.6596 + 0.005` ko beat nahi karta:
+```text
+[register] Registered telco-churn-classifier v2 -> @challenger (prev champion=1, gate_passed=False, reasons=['PR-AUC 0.6596 did not beat @champion 0.6596 + 0.005'])
+```
+Gate ne bilkul sahi kiya — koi improvement nahi, toh production nahi badla!
+
+> **🤔 Kyun MLflow Registry, simple `model.pkl` save kyun nahi?**
+> - `model.pkl` file ke saath ye jaankari nahi hoti: kis data, kis code, kin settings se bana; uske metrics kya the; production mein kaunsa chal raha hai. Registry har version ko number deta hai, uske run (params, metrics, plots) se jodta hai, aur `@champion` jaisa label lagata hai.
+> - **Kyun alias (`@champion`)?** Alias ek "pointer" hai. Rollback = pointer ko purane version par move karna — koi file copy-paste nahi.
+> - **Kyun `+0.005` improvement rule?** Har retraining mein score thoda upar-neeche hota hai (noise). Bina is rule ke, `0.6597` wala model bhi production le leta — bina kisi asli fayde ke risk. Upar wala `v2` example yahi dikhata hai.
+> - **Kyun threshold MLflow *tag* mein?** API model ke saath uska threshold bhi padhta hai — model v2 aur threshold v1 ka mismatch possible hi nahi.
+> - **Kyun `MODEL_CARD.md` auto-generate?** Haath se likhe docs hafte bhar mein purane ho jaate hain. Har registration par khud update hone wala card hamesha sach bolta hai.
 
 Aur dekhiye `docs/MODEL_CARD.md` automatically update ho gaya hai! Ab test karte hain humara immutable version resolver jo Episode 5 CD use karega:
 
@@ -178,6 +226,9 @@ Aur dekhiye `docs/MODEL_CARD.md` automatically update ho gaya hai! Ab test karte
 uv run python -m telco_churn.models.register --resolve-champion
 # Output: 1
 ```
+
+> **🤔 Kyun `@champion` ko number (`1`) mein badalna?**
+> - `@champion` kabhi bhi badal sakta hai — koi naya model promote hua aur alias move ho gaya. Agar server seedha `@champion` load kare, toh agli restart par *bina bataye* naya model aa jaayega. Number (`MODEL_VERSION=1`) kabhi nahi badalta — aapko hamesha pata hai production mein exact kya chal raha hai.
 
 ---
 
@@ -190,6 +241,8 @@ Chaliye local MLflow UI open karke nested Optuna runs, metrics, SHAP plot, aur `
 ```powershell
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 ```
+
+> **🤔 Kyun local SQLite (`mlflow.db`)?** Koi server ya account nahi chahiye — ek file mein saara experiment history. Seekhne ke liye perfect. Team ke liye wahi code DagsHub ke remote MLflow par chalta hai — bas `MLFLOW_TRACKING_URI` (aur DagsHub username/token) env vars set karo, code nahi badalta.
 
 Ab ek naye terminal mein humare Episode 3 unit & integration tests chalate hain — jismein ek full **local SQLite MLflow end-to-end test** bhi hai jo prove karta hai ki weak candidate `@champion` ko overwrite nahi kar sakta:
 

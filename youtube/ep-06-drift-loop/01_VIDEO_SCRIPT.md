@@ -3,7 +3,8 @@
 **Series:** End-to-End Telco Churn MLOps  
 **Channel:** Santosh Analytics  
 **Episode:** 06 – 3-Tier Monitoring & Closed-Loop Retraining (`ep-06-drift-loop`)  
-**Target duration:** 30–35 minutes  
+**Target duration:** 35–40 minutes  
+**🤔 Kyun? boxes:** Har major step ke baad ek short "why" explanation (blockquote). Video lamba lage toh har box self-contained hai — shorten ya skip kar sakte hain. *(Part timestamps neeche purane hain; recording ke baad update kijiye.)*  
 **Language:** Hinglish (English technical terminology)  
 **Audience:** Data Analysts, Data Scientists, ML Engineers and aspiring MLOps Engineers  
 **Production Setup:** Windows 11 · OBS Studio · DaVinci Resolve Free · Kreo Owl 4K Pro · Hollyland Lark A1
@@ -51,6 +52,17 @@ Humara **3-Tier Architecture** clean aur mathematically explicit hai:
 - **Tier 2 — Prediction Drift (Separate Report):** Sirf `predicted_probability` column par alag drift check — taaki hum dekh sakein ki model ke output scores shift ho rahe hain ya nahi!
 - **Tier 3 — Delayed-Label Performance (`performance.py`):** Telecom churn mein actual label turant nahi milta — woh ~30 din baad aata hai! Jab ~500 delayed actual labels aa jaate hain (`min_samples_for_evaluation: 100`), hum live `Recall`, `Precision`, `F1`, aur `PR-AUC` compute karte hain aur holdout Recall (`0.7540`) se compare karte hain. Agar **`recall_drop > 0.08`** → **Tier 3 Alert!**
 
+> **🤔 Kyun teen tiers, ek kaafi kyun nahi?**
+> - **Asli sach (Tier 3) late aata hai.** Customer ne churn kiya ya nahi, ye ~30 din baad pata chalta hai. Tab tak sirf intezaar karna matlab ek mahina galat predictions.
+> - **Tier 1 aur 2 "early warning" hain** — inhe labels ki zaroorat nahi, ye *aaj* ke data se hi bata dete hain ki kuch badal raha hai. Lekin drift ka matlab hamesha "model kharab" nahi hota.
+> - **Tier 3 confirm karta hai** ki badlav ne sach mein performance giraya ya nahi. Teeno milkar: jaldi warning + pakka saboot.
+>
+> **🤔 Kyun ye numbers aur ye files?**
+> - **Kyun `drift_share=0.30`?** 9 features mein se 3 ya zyada drift = "kuch bada badla hai". Ek akela feature thoda hile toh alarm nahi bajna chahiye — warna team alerts ignore karna seekh jaati hai.
+> - **Kyun `max_recall_drop: 0.08` aur `min_samples: 100`?** Thoda upar-neeche hona normal hai; 8 points se zyada girna serious hai. Aur 10–20 labels par recall bohot jhoolta hai — 100+ par hi bharosa karna chahiye. Dono business ke hisaab se `params.yaml` mein badal sakte ho.
+> - **Kyun reference = holdout test set (`reference.parquet`)?** Ye woh data hai jis par model ko evaluate kiya gaya tha, aur isme model ke *asli* predictions bhi saved hain (training data par predictions overconfident hote). "Model ke time par duniya kaisi dikhti thi" ka sabse honest snapshot.
+> - **Kyun Evidently?** Har column ke liye sahi statistical test (numbers ke liye alag, categories ke liye alag) khud chunta hai aur ek readable HTML report deta hai — humein statistics khud implement nahi karni padti.
+
 ---
 
 # PART 3 – SCIENTIFIC HONESTY: CLEAN vs COVARIATE vs SYNTHETIC CONCEPT DRIFT (6:30–10:30)
@@ -65,6 +77,11 @@ Ek bohot important scientific distinction jo interviews mein aapko alag level pa
 3. **`--mode drift`:** Covariate shift + **explicitly documented synthetic concept-drift labels** (hypothetical scenario jahan previously low-risk customers churn karne lagte hain) taaki hum Tier 3 Recall drop alert logic ko end-to-end verify kar sakein!
 
 *(Note: Production FastAPI mein `log_raw_features: false` hai; ye local Parquet files strictly Episode 6 simulation aur testing ke liye hain!)*
+
+> **🤔 Kyun simulation, aur teen alag modes?**
+> - Humare paas real production traffic nahi hai (aur ek mahina intezaar bhi nahi kar sakte). Simulation se hum *jaan-boojh kar* drift banate hain aur check karte hain ki alarms sahi waqt par bajte hain — jaise fire alarm ko test karne ke liye thoda dhuan.
+> - **Kyun teen modes?** Har mode ek alag sawaal ka jawab hai: `clean` — "kya normal din par alarm *nahi* bajta?" (false alarms bhi utne hi bure hain). `covariate` — "inputs badle lekin model abhi bhi theek hai" (Tier 1 bajega, Tier 3 nahi). `drift` — "inputs bhi badle aur model ki performance bhi giri" (sab bajega).
+> - **Kyun "synthetic" saaf likha?** Imaandari. Ye labels hum ne banaye hain, asli customers ne nahi — ise real-world result bata dena galat hota.
 
 ---
 
@@ -89,6 +106,8 @@ Verified output:
 ```
 
 Sab kuch green! `0/9` features drifted, no prediction drift, aur Recall drop sirf `0.006` (`< 0.08`).
+
+> **🤔 Kyun pehle "clean" test?** Ek monitoring system jo normal din par bhi alarm bajaye, use team do hafte mein ignore karna shuru kar degi. Isliye pehle prove karte hain ki healthy data par sab chup rehta hai — tabhi drift wala alarm *bharosemand* hai.
 
 ---
 
@@ -158,6 +177,13 @@ Output:
 
 **Loop closed!**
 
+> **🤔 Kyun ye loop design?**
+> - **Kyun auto-retrain + auto-deploy nahi?** Drift ka kaaran hamesha "duniya badal gayi" nahi hota — kabhi upstream data pipeline ka bug hota hai (jaise prices galti se 100 guna). Aise data par auto-retrain karoge toh model bug *seekh* lega aur chupchaap production mein chala jaayega. Insaan pehle kaaran check karta hai.
+> - **Kyun default dry-run?** Script galti se chalne par GitHub par issues ki baarish ya training runs na ho jaayein. Asli action ke liye `--create-issue` ya `--dispatch` jaan-boojh kar likhna padta hai — **safe by default**.
+> - **Kyun GitHub Issue, email kyun nahi?** Issue code ke saath rehta hai, assign ho sakta hai, discuss ho sakta hai, aur fix wale PR se link ho sakta hai. Email inbox mein kho jaata hai.
+> - **Kyun `history.jsonl`?** Har check ka record — "drift kab shuru hua? kitni baar alert aaya?" ka jawab. JSONL (har line ek JSON) mein naya record bas end mein jodna hota hai, purani file dobara likhni nahi padti, aur pandas se ek line mein padh sakte ho.
+> - **Aur ye loop poore series ko jodta hai:** alert → `train.yml` (Ep 5) → naya candidate + CML report → promotion gate (Ep 3) → insaan approve → `release.yml` (Ep 5) → naya `MODEL_VERSION` (Ep 4) → monitoring (Ep 6). Har episode ka kaam yahan kaam aata hai!
+
 ---
 
 # PART 7 – FINAL FULL REPOSITORY TEST SUITE VICTORY RUN (24:00–26:30)
@@ -173,7 +199,7 @@ uv run mypy src configs
 uv run pytest -v
 ```
 
-**37 out of 37 tests PASSED! 0 ruff errors! 0 mypy errors across 29 files!**
+**38 out of 38 tests PASSED! 0 ruff errors! 0 mypy errors across 29 files!**
 
 ---
 
